@@ -1,11 +1,11 @@
 {
   "id": "marinetraffic_kauai",
   "label": "Marine Traffic (<a href=\"https://www.marinetraffic.com\">MarineTraffic</a>)",
-  "retrieved_at": "2026-11-17T02:29:04-10:00",
+  "retrieved_at": "2026-11-17T03:29:03-10:00",
   "source_urls": [
     "https://www.marinetraffic.com"
   ],
-  "html": "<p class=\"info\">Commercial vessels nearby Kauai ports.</p><table><thead><tr><th>Vessel</th><th>Type</th><th>Origin</th><th>Distance [mi]</th><th>Speed [kt]</th><th>Course</th><th>Destination</th><th>Status</th><th>Port</th></tr></thead><tbody><tr><td>KAPENA BOB PURDY</td><td>Special category</td><td>US</td><td>32.1</td><td>71.0</td><td></td><td>NAWILIWILI,KAUAI</td><td></td><td></td></tr><tr><td>LADY KAILANI</td><td>Sight seeing tour boat</td><td>US</td><td>2.0</td><td>17.0</td><td></td><td></td><td></td><td>Port Allen</td></tr><tr><td>RUBY PRINCESS</td><td>Passenger</td><td>BM</td><td>33.3</td><td>116.0</td><td>ENE</td><td>MXESE</td><td></td><td></td></tr><tr><td>TIGER5</td><td>Tug</td><td>US</td><td></td><td>0.0</td><td></td><td></td><td>At port</td><td>Nawiliwili</td></tr></tbody></table>",
+  "html": "<p class=\"info\">Commercial vessels nearby Kauai ports.</p><table><thead><tr><th>Vessel</th><th>Type</th><th>Origin</th><th>Distance [mi]</th><th>Speed [kt]</th><th>Course</th><th>Destination</th><th>Status</th><th>Port</th></tr></thead><tbody><tr><td>KAPENA BOB PURDY</td><td>Special category</td><td>US</td><td>24.0</td><td>71.0</td><td></td><td>NAWILIWILI,KAUAI</td><td></td><td></td></tr><tr><td>RUBY PRINCESS</td><td>Passenger</td><td>BM</td><td>33.3</td><td>116.0</td><td>ENE</td><td>MXESE</td><td></td><td></td></tr><tr><td>TIGER5</td><td>Tug</td><td>US</td><td></td><td>0.0</td><td></td><td></td><td>At port</td><td>Nawiliwili</td></tr><tr><td>TORPEDO RETREIVER</td><td>Special category</td><td>US</td><td>2.9</td><td>126.0</td><td></td><td>PMRF BS RANGE</td><td></td><td></td></tr></tbody></table>",
   "error": null,
   "stale": false,
   "layout": "full"
