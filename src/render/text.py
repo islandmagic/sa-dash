@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 import unicodedata
 
@@ -17,7 +18,6 @@ DIGEST_SECTION_IDS = (
     "hidot_status",
     "kauai_solid_waste",
     "county_alerts",
-    "kauai_county_press",
     "verizon_mobile",
     "att_mobile",
 )
@@ -126,7 +126,7 @@ def html_to_text(fragment: str) -> str:
 
 
 def _label_plain(label: str) -> str:
-    return re.sub(r"<[^>]+>", "", label or "").strip() or "Section"
+    return html.unescape(re.sub(r"<[^>]+>", "", label or "")).strip() or "Section"
 
 
 def _cap(text: str, limit: int) -> str:

@@ -1,15 +1,17 @@
+"""Press release listing on kauai.gov, used by county_alerts."""
+
 import datetime as dt
-import html as html_module
 import re
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from src.scrape.base import clean_text, fetch_html, now_iso
+from src.scrape.base import clean_text, fetch_html
 
 
 LISTING_URL = "https://www.kauai.gov/County-Press-Releases"
 HST = dt.timezone(dt.timedelta(hours=-10))
+LIMIT = 10
 
 
 def _format_published(date_str: str) -> str:
@@ -24,7 +26,6 @@ def _format_published(date_str: str) -> str:
         except ValueError:
             continue
     return date_str
-LIMIT = 5
 
 
 def _parse_listing(html_text: str, base_url: str) -> list[dict]:
@@ -52,7 +53,7 @@ def _parse_listing(html_text: str, base_url: str) -> list[dict]:
     return items
 
 
-def _fetch_release_body(url: str) -> str:
+def fetch_release_body(url: str) -> str:
     """Fetch detail page and extract main content. Return plain text or empty on failure."""
     if not url:
         return ""
@@ -88,56 +89,6 @@ def _fetch_release_body(url: str) -> str:
     return "\n\n".join(parts) if parts else ""
 
 
-def scrape() -> dict:
-    try:
-        html_text = fetch_html(LISTING_URL)
-    except Exception as exc:
-        return {
-            "id": "kauai_county_press",
-            "label": "Press Releases (Kauai County)",
-            "retrieved_at": now_iso(),
-            "source_urls": [LISTING_URL],
-            "html": f"<p>{html_module.escape(str(exc))}</p>",
-            "error": str(exc),
-            "stale": True,
-        }
-
-    items = _parse_listing(html_text, LISTING_URL)
-    detail_items = []
-    for item in items:
-        body = _fetch_release_body(item.get("url", ""))
-        detail_items.append(
-            {
-                "title": item["title"],
-                "url": item["url"],
-                "published": item.get("published", ""),
-                "body": body or "Content unavailable.",
-            }
-        )
-
-    blocks = []
-    for d in detail_items:
-        headline_html = html_module.escape(d["title"])
-        if d.get("url"):
-            headline_html = f'<a href="{html_module.escape(d["url"])}">{headline_html}</a>'
-        published = d.get("published", "")
-        meta_html = f'<br/><span class="meta">{html_module.escape(published)}</span>' if published else ""
-        body_html = html_module.escape(d["body"]).replace("\n", "<br>")
-        blocks.append(
-            "<details>"
-            f"<summary>{headline_html}{meta_html}</summary>"
-            f"<div>{body_html}</div>"
-            "</details>"
-        )
-
-    body_html = "".join(blocks) if blocks else "<p>No press releases found.</p>"
-    return {
-        "id": "kauai_county_press",
-        "label": f"County Press Releases (<a href=\"{LISTING_URL}\">Kauai County</a>)",
-        "retrieved_at": now_iso(),
-        "source_urls": [LISTING_URL],
-        "html": body_html,
-        "error": None,
-        "stale": False,
-        "layout": "full",
-    }
+def fetch_listing() -> list[dict]:
+    """Latest releases as [{title, url, published}], newest first."""
+    return _parse_listing(fetch_html(LISTING_URL), LISTING_URL)

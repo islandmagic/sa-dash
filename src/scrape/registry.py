@@ -15,7 +15,6 @@ from src.scrape.precipitation import scrape as scrape_precipitation
 from src.scrape.att_mobile import scrape as scrape_att_mobile
 from src.scrape.opensky_live import scrape as scrape_opensky_live
 from src.scrape.marinetraffic_kauai import scrape as scrape_marinetraffic_kauai
-from src.scrape.kauai_county_press import scrape as scrape_kauai_county_press
 from src.scrape.kauai_solid_waste import scrape as scrape_kauai_solid_waste
 from src.scrape.breaking_news import scrape as scrape_breaking_news
 from src.scrape.info_kauai import scrape as scrape_info_kauai
@@ -43,7 +42,6 @@ SCRAPERS = {
     "precipitation": scrape_precipitation,
     "opensky_live": scrape_opensky_live,
     "marinetraffic_kauai": scrape_marinetraffic_kauai,
-    "kauai_county_press": scrape_kauai_county_press,
     "kauai_solid_waste": scrape_kauai_solid_waste,
     "breaking_news": scrape_breaking_news,
     "info_kauai": scrape_info_kauai,

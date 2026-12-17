@@ -21,7 +21,6 @@ ISLANDS = {
             "opensky_live",
             "marinetraffic_kauai",
             "county_alerts",
-            "kauai_county_press",
             "kauai_now",
         ],
     }
