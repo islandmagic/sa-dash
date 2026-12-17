@@ -22,7 +22,6 @@ from src.scrape.info_kauai import scrape as scrape_info_kauai
 from src.scrape.time_wheel import scrape as scrape_time_wheel
 from src.scrape.global_events_wire import scrape as scrape_global_events_wire
 from src.scrape.tropical_outlook import scrape as scrape_tropical_outlook
-from src.scrape.helpmefind import scrape as scrape_helpmefind
 from src.scrape.kauai_recovers import scrape as scrape_kauai_recovers
 from src.scrape.county_alerts import scrape as scrape_county_alerts
 
@@ -52,7 +51,6 @@ SCRAPERS = {
     "time_wheel": scrape_time_wheel,
     "global_events_wire": scrape_global_events_wire,
     "tropical_outlook": scrape_tropical_outlook,
-    "helpmefind": scrape_helpmefind,
     "kauai_recovers": scrape_kauai_recovers,
     "county_alerts": scrape_county_alerts,
 }

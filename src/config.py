@@ -24,7 +24,6 @@ ISLANDS = {
             "kauai_county_press",
             "kauai_now",
             "global_events_wire",
-            "helpmefind",
         ],
     }
 }

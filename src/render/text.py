@@ -20,7 +20,6 @@ DIGEST_SECTION_IDS = (
     "kauai_county_press",
     "verizon_mobile",
     "att_mobile",
-    "helpmefind",
 )
 
 SECTION_CHAR_CAP = 2000
