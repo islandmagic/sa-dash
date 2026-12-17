@@ -135,6 +135,12 @@ def scrape() -> dict:
 .time-wheel .tw-label--inner { font-size: 14px; fill: #111; }
 .time-wheel .tw-label--outer { font-size: 16px; fill: #111; }
 .time-wheel .tw-label--night { fill: #fff !important; }
+@media (prefers-color-scheme: dark) {
+.time-wheel .tw-hole { fill: var(--bg); }
+.time-wheel .tw-seg--day { fill: #1a2a3a; }
+.time-wheel .tw-label { fill: var(--text); }
+.time-wheel .tw-outer-label { fill: var(--muted); }
+}
 """
 
     body = (

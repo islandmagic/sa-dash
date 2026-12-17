@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from bs4 import BeautifulSoup
 
-from src.scrape.base import clean_text, fetch_html, now_iso
+from src.scrape.base import clean_text, fetch_html, now_iso, render_feed_item
 from src.scrape.status import water_status
 
 
@@ -68,31 +68,23 @@ def scrape() -> dict:
     page_html = fetch_html(WATER_URL)
     items = _extract_reported_outages(page_html, limit=5)
     if items:
-        details_blocks = []
-        for item in items:
-            title = html.escape(item["title"])
-            url = html.escape(item.get("url", ""))
-            summary = (
-                html.escape(item["summary"])
-                if item.get("summary")
-                else "No details available."
+        block_html = "".join(
+            render_feed_item(
+                item["title"],
+                html.escape(item.get("summary") or "No details available."),
+                when=item.get("published_date") or "",
+                url=item.get("url") or "",
             )
-            published = (
-                html.escape(item["published_date"])
-                if item.get("published_date")
-                else ""
-            )
-            headline_html = f'<a href="{url}">{title}</a>' if url else title
-            meta_html = f'<br/><span class="meta">{published}</span>' if published else ""
-            details_blocks.append(
-                "<details>"
-                f"<summary>{headline_html}{meta_html}</summary>"
-                f"<div>{summary}</div>"
-                "</details>"
-            )
-        block_html = "".join(details_blocks)
+            for item in items
+        )
+        text = "\n".join(
+            f"{item['title']} {item.get('published_date') or ''}".strip()
+            + f": {item.get('summary') or 'No details available.'}"
+            for item in items
+        )
     else:
         block_html = "<p>No reported outages found.</p>"
+        text = "No reported outages found."
 
     return {
         "id": "kauai_water",
@@ -100,6 +92,7 @@ def scrape() -> dict:
         "retrieved_at": now_iso(),
         "source_urls": [WATER_URL],
         "html": block_html,
+        "text": text,
         "error": None,
         "stale": False,
         "status": water_status(items),

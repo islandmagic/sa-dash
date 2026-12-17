@@ -87,6 +87,28 @@ def linkify(text: str, limit: int | None = None) -> str:
     return "".join(out)
 
 
+def render_feed_item(
+    title: str, body_html: str, when: str = "", url: str = "", tag: str = "", note: str = ""
+) -> str:
+    """Expandable row: time and tag above the title, with the link inside.
+
+    The link is kept out of the title so that tapping a row opens it.
+    """
+    top = []
+    if when:
+        top.append(f"<time>{html_module.escape(when)}</time>")
+    if tag:
+        top.append(f'<span class="tag">{html_module.escape(tag)}</span>')
+    if note:
+        top.append(f'<span class="meta">{html_module.escape(note)}</span>')
+    top_html = f"{' '.join(top)}<br>" if top else ""
+    link = f'<p><a href="{html_module.escape(url)}">Open on the web</a></p>' if url else ""
+    return (
+        f"<details><summary>{top_html}{html_module.escape(title)}</summary>"
+        f"<div>{body_html}{link}</div></details>"
+    )
+
+
 def extract_page_summary(html: str) -> tuple[Optional[str], Optional[str]]:
     soup = BeautifulSoup(html, "lxml")
     title = clean_text(soup.title.get_text()) if soup.title else None

@@ -1,9 +1,11 @@
+import gzip
 import re
 
 from bs4 import BeautifulSoup
 
 from src.config import ISLANDS
-from src.render.html import render_html
+from src.render.html import _stylesheet, render_html
+from src.scrape.base import render_feed_item
 from src.scrape.registry import SCRAPERS
 
 NOW = "2026-12-17T06:09:00-10:00"
@@ -108,3 +110,28 @@ def test_page_makes_a_single_request():
     assert not soup.find_all(["script", "img", "iframe", "source"])
     assert all(link["href"].startswith("data:") for link in soup.find_all("link"))
     assert "@import" not in html and "url(" not in html
+
+
+def test_stylesheet_stays_small():
+    css = _stylesheet()
+    assert len(gzip.compress(css.encode(), 9)) < 1850
+    assert "/*" not in css and css.count("{") == css.count("}")
+
+
+def test_timestamps_are_shortened_inside_modules():
+    body = "<p>2026-12-17 07:55 HST</p><p>2026-12-14 11:13 HST</p>"
+    _, soup = _page([_provider("kiuc", html=body)])
+    assert [p.get_text() for p in soup.select("#kiuc > p")] == ["07:55", "12-14 11:13"]
+
+
+def test_feed_item_escapes_and_keeps_link_out_of_the_summary():
+    html = render_feed_item("A <b>", "Body", when="12-16", url="https://e.com/?a=1&b=2", tag="Web")
+    summary = BeautifulSoup(html, "lxml").summary
+    assert summary.get_text(" ", strip=True) == "12-16 Web A <b>"
+    assert not summary.find("a")
+    assert 'href="https://e.com/?a=1&amp;b=2"' in html
+
+
+def test_module_that_never_loaded_gets_a_readable_name():
+    _, soup = _page([_provider("att_mobile", label="att_mobile", stale=True)])
+    assert soup.select_one("nav.strip b").get_text() == "Att mobile"

@@ -162,8 +162,8 @@ def scrape() -> dict:
             css = _status_class(r["status"])
             trs.append(
                 "<tr>"
-                f'<td class="col-whole-words">{html_module.escape(r["facility"])}</td>'
-                f'<td class="col-whole-words">{html_module.escape(r["type"])}</td>'
+                f"<td>{html_module.escape(r['facility'])}</td>"
+                f"<td>{html_module.escape(r['type'])}</td>"
                 f'<td class="status-cell {css}">{linkify(r["status"])}</td>'
                 f"<td>{linkify(r['notes'], limit=240)}</td>"
                 "</tr>"
@@ -173,9 +173,7 @@ def scrape() -> dict:
             )
         parts.append(
             "<table><thead><tr>"
-            '<th class="col-whole-words">Facility</th>'
-            '<th class="col-whole-words">Type</th>'
-            "<th>Status</th><th>Notes</th>"
+            "<th>Facility</th><th>Type</th><th>Status</th><th>Notes</th>"
             "</tr></thead>"
             f"<tbody>{''.join(trs)}</tbody></table>"
         )

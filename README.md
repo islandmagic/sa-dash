@@ -45,5 +45,6 @@ While event mode is active, Winlink digests are pushed on the first generate at 
 ## Notes
 
 - Scrapers prioritize resilience. If a source fails, the last known cache is used when available. Stale sections are flagged on the dashboard with a **Stale** badge, show the cached data's last-retrieved time, and display any error note.
-- Island scraper order is in `src/config.py`.
+- Island scrapers and page layout (`sections`: order, status tiles, what starts collapsed) are in `src/config.py`. Modules missing from `sections` show under "Other".
+- The page is one request: no scripts, fonts or images. Styles are in `src/render/style.css` and are inlined.
 - County alert synthesis is rules-only (no LLM), designed from Hurricane Lowell alert templates.

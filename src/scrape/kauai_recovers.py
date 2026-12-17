@@ -371,23 +371,8 @@ def scrape() -> dict:
             f"<tbody>{prows}</tbody></table></details>"
         )
 
-    css = """
-.recovery-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-.recovery-table th, .recovery-table td { padding: 0.35rem 0.5rem; vertical-align: top; }
-.recovery-table th:nth-child(1),
-.recovery-table td.recovery-site { width: 26%; }
-.recovery-table th:nth-child(2),
-.recovery-table td.recovery-status { width: 5.5rem; white-space: nowrap; }
-.recovery-table th:nth-child(3),
-.recovery-table td.recovery-hours { width: 22%; }
-.recovery-table th:nth-child(4),
-.recovery-table td.recovery-accepts { width: auto; }
-.recovery-table tbody tr + tr td { border-top: 1px solid var(--table-row-border, rgba(0,0,0,0.08)); }
-"""
-
     body = (
-        "<style>" + css + "</style>"
-        + meta
+        meta
         + '<table class="recovery-table">'
         + "<thead><tr><th>Site</th><th>Status</th><th>Hours</th><th>Accepts</th></tr></thead>"
         + f"<tbody>{''.join(trs)}</tbody></table>"

@@ -174,17 +174,7 @@ def scrape() -> dict:
         for r in rows
     )
 
-    css = """
-.solid-waste-table { border-collapse: collapse; width: 100%; }
-.solid-waste-table th, .solid-waste-table td { padding: 0.35rem 0.5rem; vertical-align: top; }
-.solid-waste-table th:first-child,
-.solid-waste-table td:first-child { width: 20%; min-width: 10rem; }
-.solid-waste-table td.solid-waste-hours { white-space: nowrap; }
-.solid-waste-table tbody tr + tr td { border-top: 1px solid var(--table-row-border, rgba(0,0,0,0.08)); }
-"""
-
     body = (
-        "<style>" + css + "</style>"
         "<table class=\"solid-waste-table\">"
         "<thead><tr><th>Location</th><th>Status</th><th>Hours</th></tr></thead>"
         f"<tbody>{table_rows}</tbody>"

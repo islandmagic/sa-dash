@@ -35,12 +35,13 @@ ISLANDS = {
                     "kauai_water",
                     "verizon_mobile",
                     "att_mobile",
-                    "hidot_status",
                     "usgs_water_levels",
+                    "hidot_status",
                 ],
             },
             {
                 "title": "County & news",
+                "nav": "County",
                 "modules": [
                     "county_alerts",
                     "kauai_recovers",

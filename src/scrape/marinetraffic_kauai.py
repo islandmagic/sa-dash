@@ -371,6 +371,9 @@ def scrape() -> dict:
         "</table>"
     )
 
+    if not rows:
+        body = info_html + "<p>No vessels nearby.</p>"
+
     return {
         "id": "marinetraffic_kauai",
         "label": "Marine Traffic (<a href=\"https://www.marinetraffic.com\">MarineTraffic</a>)",

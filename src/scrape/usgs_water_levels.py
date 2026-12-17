@@ -441,17 +441,17 @@ def scrape() -> dict:
         )
 
     info_html = (
-        "<p class=\"info\">Condition compares the latest reading to USGS WaterWatch-style percentiles of daily mean values for this time of year (period of record): "
+        "<details><summary class=\"info\">About these readings</summary><div class=\"info\">Condition compares the latest reading to USGS WaterWatch-style percentiles of daily mean values for this time of year (period of record): "
         "Normal (25th–75th), Above normal (75th–90th), Much above normal (90th–98th), and High (≥98th percentile). "
         "Streamflow is shown for all gages; river and reservoir level is shown only where the datum is representative. "
-        "Flood indicators for river level are based on USGS/NWS site-specific thresholds.</p>"
+        "Flood indicators for river level are based on USGS/NWS site-specific thresholds.</div></details>"
     )
     block_html = (
-        f"{info_html}"
         "<table>"
         "<thead><tr><th>Location</th><th>Metric</th><th>Value</th><th>Condition</th><th>Flood</th><th>Time</th></tr></thead>"
         f"<tbody>{''.join(html_rows)}</tbody>"
         "</table>"
+        f"{info_html}"
     )
     return {
         "id": "usgs_water_levels",

@@ -26,7 +26,7 @@ from src.mail.parse import (
     render_status_board_text,
     sender_allowed,
 )
-from src.scrape.base import now_iso
+from src.scrape.base import now_iso, render_feed_item
 from src.scrape.cache import load_cache, save_cache
 from src.scrape.kauai_county_press import LISTING_URL, fetch_listing, fetch_release_body
 
@@ -203,6 +203,14 @@ def _merge_releases(
     return entries + web_entries, bodies
 
 
+def _badge(entry: dict) -> str:
+    return BADGES.get(entry["source"], entry["source"] or "Alert")
+
+
+def _when(entry: dict) -> str:
+    return f"{entry['date'][5:]} {entry['time']}".strip()
+
+
 def _clean_body(entry: dict) -> str:
     """Body text without email emphasis marks or a first line repeating the title."""
     text = re.sub(r"\r\n?", "\n", entry["body"])
@@ -217,26 +225,20 @@ def _clean_body(entry: dict) -> str:
 def _render_entries(entries: list[dict]) -> str:
     blocks: list[str] = []
     for entry in entries:
-        source = entry["source"]
-        badge = html_module.escape(BADGES.get(source, source or "Alert"))
-        when = f"{entry['date'][5:]} {entry['time']}".strip()
-        stamp = f"{entry['date']}T{entry['time']}:00-10:00" if entry["time"] else entry["date"]
-        topics = html_module.escape(", ".join(entry["topics"]))
-        topics_html = f' <span class="meta">{topics}</span>' if topics else ""
         glance_html = ""
         if entry["glance"]:
             lis = "".join(f"<li>{html_module.escape(g)}</li>" for g in entry["glance"])
             glance_html = f"<p><strong>At a glance</strong></p><ul>{lis}</ul>"
         body = html_module.escape(_clean_body(entry)).replace("\n", "<br>")
-        url = html_module.escape(entry["url"])
-        link = f'<p><a href="{url}">Open on the web</a></p>' if url else ""
         blocks.append(
-            "<details>"
-            f'<summary><span class="meta"><time datetime="{stamp}">{when}</time></span> '
-            f'<span class="tag">{badge}</span>{topics_html}'
-            f"<br>{html_module.escape(entry['title'])}</summary>"
-            f"<div>{glance_html}{body or 'Text unavailable.'}{link}</div>"
-            "</details>"
+            render_feed_item(
+                entry["title"],
+                glance_html + (body or "Text unavailable."),
+                when=_when(entry),
+                url=entry["url"],
+                tag=_badge(entry),
+                note=", ".join(entry["topics"]),
+            )
         )
     return "".join(blocks) if blocks else "<p>No recent county news.</p>"
 
@@ -255,9 +257,7 @@ def _digest_text(board: dict, entries: list[dict], notes: list[dict]) -> str:
 
     lines.append("Recent county news:")
     for entry in entries:
-        badge = BADGES.get(entry["source"], entry["source"] or "Alert")
-        when = f"{entry['date'][5:]} {entry['time']}".strip()
-        lines.append(f"- {when} [{badge}] {entry['title']}")
+        lines.append(f"- {_when(entry)} [{_badge(entry)}] {entry['title']}")
     if not entries:
         lines.append("- none")
     if notes:
