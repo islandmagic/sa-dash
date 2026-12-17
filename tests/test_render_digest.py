@@ -23,8 +23,8 @@ def test_html_to_text_table_and_details():
 def test_render_digest_ordering_and_cap():
     providers = [
         {
-            "id": "global_events_wire",
-            "label": "Global",
+            "id": "opensky_live",
+            "label": "Air Traffic",
             "html": "<p>should be excluded</p>",
             "text": "excluded",
         },
@@ -56,7 +56,7 @@ def test_render_digest_ordering_and_cap():
     assert "EVENT:" in digest
     assert "Power" in digest
     assert "Weather" in digest
-    assert "excluded" not in digest.lower() or "Global" not in digest
+    assert "excluded" not in digest.lower() or "Air Traffic" not in digest
     assert "time_wheel" not in digest.lower()
     assert "digest.txt" in digest
     assert len(digest) <= 12_500

@@ -20,7 +20,6 @@ from src.scrape.kauai_solid_waste import scrape as scrape_kauai_solid_waste
 from src.scrape.breaking_news import scrape as scrape_breaking_news
 from src.scrape.info_kauai import scrape as scrape_info_kauai
 from src.scrape.time_wheel import scrape as scrape_time_wheel
-from src.scrape.global_events_wire import scrape as scrape_global_events_wire
 from src.scrape.tropical_outlook import scrape as scrape_tropical_outlook
 from src.scrape.kauai_recovers import scrape as scrape_kauai_recovers
 from src.scrape.county_alerts import scrape as scrape_county_alerts
@@ -49,7 +48,6 @@ SCRAPERS = {
     "breaking_news": scrape_breaking_news,
     "info_kauai": scrape_info_kauai,
     "time_wheel": scrape_time_wheel,
-    "global_events_wire": scrape_global_events_wire,
     "tropical_outlook": scrape_tropical_outlook,
     "kauai_recovers": scrape_kauai_recovers,
     "county_alerts": scrape_county_alerts,

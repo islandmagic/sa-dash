@@ -23,7 +23,6 @@ ISLANDS = {
             "county_alerts",
             "kauai_county_press",
             "kauai_now",
-            "global_events_wire",
         ],
     }
 }
