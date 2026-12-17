@@ -96,6 +96,7 @@ def test_release_date_and_title():
     assert release_title("10-28-26 (Kapaʻa DMV reopens Nov. 4)") == "Kapaʻa DMV reopens Nov. 4"
     assert release_title("CORRECTION: NR 12-04-26 (Mayor)") == "CORRECTION: Mayor"
     assert release_title("Flash Flood Warning") == "Flash Flood Warning"
+    assert release_title("NR 12-16-26 Kauai County Council recognizes") == "Kauai County Council recognizes"
 
 
 def test_nr_line_reads_full_title():

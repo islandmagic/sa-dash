@@ -68,7 +68,8 @@ def release_title(subject: str) -> str:
         re.I,
     )
     if not match:
-        return subject
+        # Some subjects leave out the parentheses: "NR 12-16-26 Title"
+        return re.sub(r"^(?:DOW\s+)?NR\s+\d{2}-\d{2}-\d{2,4}\s+(?=\S)", "", subject, flags=re.I)
     prefix = match.group("prefix") or ""
     return f"{prefix}{match.group('title')}".strip()
 
