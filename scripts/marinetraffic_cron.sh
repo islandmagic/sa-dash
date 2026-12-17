@@ -22,4 +22,11 @@ if git diff --cached --quiet; then
 fi
 
 git commit -m "Update MarineTraffic cache"
+
+# GitHub Actions also commits to master; replay local commits on top before pushing.
+if ! git pull --rebase origin master; then
+  git rebase --abort 2>/dev/null || true
+  echo "Could not rebase onto origin/master; will retry next run."
+  exit 1
+fi
 git push origin master
