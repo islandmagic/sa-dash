@@ -93,7 +93,13 @@ def generate_island(
     event_state["last_sent_at"] = prev_state.get("last_sent_at")
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    html = render_html(island["name"], results, generated_at, event=event_state)
+    html = render_html(
+        island["name"],
+        results,
+        generated_at,
+        event=event_state,
+        sections=island.get("sections"),
+    )
     (output_dir / "index.html").write_text(html, encoding="utf-8")
 
     digest = render_digest(island["name"], results, generated_at, event=event_state)

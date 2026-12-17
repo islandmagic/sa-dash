@@ -143,7 +143,7 @@ def scrape() -> dict:
 
     return {
         "id": "time_wheel",
-        "label": "Timezones (HST↔UTC)",
+        "label": "Timezones",
         "retrieved_at": now_iso(),
         "source_urls": [],
         "html": body,

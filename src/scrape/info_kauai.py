@@ -366,7 +366,7 @@ def scrape() -> dict:
 
     return {
         "id": "info_kauai",
-        "label": "Info (Contacts & Radio)",
+        "label": "Contacts &amp; Radio",
         "retrieved_at": now_iso(),
         "source_urls": source_urls,
         "html": body,

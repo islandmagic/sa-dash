@@ -145,24 +145,82 @@ def _ensure_compact_tables(fragment: str) -> str:
     return body.decode_contents()
 
 
-def _provider_status_note(provider: dict) -> tuple[str, list[str]]:
-    extra_classes: list[str] = []
-    parts: list[str] = []
+def _split_label(label: str) -> tuple[str, str]:
+    """('Power', '<a href=...>KIUC</a>') from 'Power (<a href=...>KIUC</a>)'."""
+    match = re.match(r"^(.*?)\s*\((.*)\)\s*$", label, flags=re.S)
+    if match and match.group(1):
+        return match.group(1), match.group(2)
+    return label, ""
 
+
+def _short_time(ts: str | None, generated_at: str | None) -> str:
+    """'06:08' on the day the page was generated, '12-16 22:00' otherwise."""
+    full = _format_ts(ts)
+    match = re.match(r"^\d{4}-(\d{2}-\d{2}) (\d{2}:\d{2}) HST$", full)
+    if not match:
+        return full
+    if full[:10] == _format_ts(generated_at)[:10]:
+        return match.group(2)
+    return f"{match.group(1)} {match.group(2)}"
+
+
+def _render_module(provider: dict, generated_at: str, collapsed: bool) -> str:
+    title, source = _split_label(str(provider.get("label", "")))
+    classes = ["module"]
     if provider.get("stale"):
-        extra_classes.append("module--stale")
-        parts.append('<span class="status-badge status-badge--stale">Stale</span>')
+        classes.append("module--stale")
+    if provider.get("layout") == "full" or provider.get("full_width") or collapsed:
+        classes.append("module--full")
 
+    retrieved = provider.get("retrieved_at")
+    stamp = (
+        f'<time datetime="{html_module.escape(str(retrieved or ""))}">'
+        f"{html_module.escape(_short_time(retrieved, generated_at))}</time>"
+    )
+    meta = f'<p class="meta">{source} · {stamp}</p>' if source else f'<p class="meta">{stamp}</p>'
+    badge = (
+        ' <span class="status-badge status-badge--stale">Stale</span>'
+        if provider.get("stale")
+        else ""
+    )
     error = provider.get("error")
-    if error:
-        parts.append(
-            f'<span class="status status--error">{html_module.escape(str(error))}</span>'
+    note = (
+        f'<p class="provider-status status--error">{html_module.escape(str(error))}</p>'
+        if error
+        else ""
+    )
+    body = _ensure_compact_tables(provider.get("html") or "<p>No updates available.</p>")
+    # Module titles are h3 on this page, so headings inside a module go one lower
+    body = re.sub(r"<(/?)h3\b", r"<\1h4", body)
+
+    if collapsed:
+        summary = html_module.escape(str((provider.get("status") or {}).get("summary") or ""))
+        content = (
+            f'<details><summary class="head"><h3>{title}{badge}</h3>'
+            f'<span class="sum">{summary}</span></summary>{meta}{note}{body}</details>'
         )
+    else:
+        content = f'<div class="head"><h3>{title}{badge}</h3>{meta}</div>{note}{body}'
+    anchor = html_module.escape(str(provider.get("id") or _label_to_id(title)))
+    return f'<section class="{" ".join(classes)}" id="{anchor}">{content}</section>'
 
-    if not parts:
-        return "", extra_classes
 
-    return f'<p class="provider-status">{"".join(parts)}</p>', extra_classes
+def _group_providers(providers: list[dict], sections: list[dict] | None) -> list[dict]:
+    """Providers arranged by page section; anything not listed lands in 'Other'."""
+    if not sections:
+        return [{"title": "", "providers": providers, "collapsed": []}]
+    by_id = {p.get("id"): p for p in providers}
+    groups = []
+    placed = set()
+    for section in sections:
+        members = [by_id[m] for m in section["modules"] if m in by_id]
+        placed.update(m.get("id") for m in members)
+        if members:
+            groups.append({**section, "providers": members})
+    rest = [p for p in providers if p.get("id") not in placed]
+    if rest:
+        groups.append({"title": "Other", "providers": rest})
+    return groups
 
 
 def render_html(
@@ -170,68 +228,52 @@ def render_html(
     providers: list[dict],
     generated_at: str,
     event: dict | None = None,
+    sections: list[dict] | None = None,
 ) -> str:
-    sections = []
-    toc_items = []
     banner_html = ""
     event_banner = ""
     if event and event.get("active"):
         reasons = html_module.escape(", ".join(event.get("reasons") or []) or "active")
         event_banner = (
-            '<div class="breaking-news-banner event-mode-banner" role="status">'
-            '<div class="breaking-news-label">Event Mode</div>'
-            f'<div class="breaking-news-body"><p>{reasons}</p></div>'
-            "</div>"
+            '<div class="banner" role="status">'
+            f"<strong>Event Mode</strong> {reasons}</div>"
         )
+    modules = []
     for provider in providers:
         if provider.get("skip"):
             continue
         if provider.get("banner") or provider.get("id") == "breaking_news":
-            body = provider.get("html") or ""
             banner_html = (
-                '<div class="breaking-news-banner" role="alert">'
-                '<div class="breaking-news-label">Breaking News</div>'
-                f'<div class="breaking-news-body">{body}</div>'
-                "</div>"
+                '<div class="banner" role="alert"><strong>Breaking News</strong>'
+                f'{provider.get("html") or ""}</div>'
             )
             continue
+        modules.append(provider)
 
-        status_note, status_classes = _provider_status_note(provider)
-        retrieved_at_raw = provider.get("retrieved_at")
-        last_retrieved = _format_ts(retrieved_at_raw)
-        retrieved_dt_attr = html_module.escape(str(retrieved_at_raw)) if retrieved_at_raw else ""
-        meta_html = (
-            f"<p class=\"meta\"><time datetime=\"{retrieved_dt_attr}\">{last_retrieved}</time></p>"
-        )
-
-        body = provider.get("html") or "<p>No updates available.</p>"
-        body = _ensure_compact_tables(body)
-        section_id = _label_to_id(str(provider.get("label", "")))
-        toc_items.append(
-            f"<li><a href=\"#{section_id}\">{provider['label']}</a></li>"
-        )
-
-        module_classes = ["module", *status_classes]
-        if provider.get("layout") == "full" or provider.get("full_width"):
-            module_classes.append("module--full")
-        class_attr = " ".join(module_classes)
-        sections.append(
-            f"<section class=\"{class_attr}\" id=\"{section_id}\">"
-            f"<h2>{provider['label']}</h2>"
-            f"{meta_html}"
-            f"{status_note}{body}"
-            f"</section>"
-        )
+    nav_links = []
+    content = []
+    for group in _group_providers(modules, sections):
+        title = group["title"]
+        if title:
+            group_id = _label_to_id(title)
+            content.append(f'<h2 id="{group_id}">{html_module.escape(title)}</h2>')
+            if not group.get("strip"):
+                nav_title = html_module.escape(group.get("nav") or title)
+                nav_links.append(f'<a href="#{group_id}">{nav_title}</a>')
+        collapsed = group.get("collapsed") or []
+        content.append('<div class="modules">')
+        content += [
+            _render_module(p, generated_at, p.get("id") in collapsed)
+            for p in group["providers"]
+        ]
+        content.append("</div>")
+    if sections:
+        nav_links.append('<a href="digest.txt">Text version</a>')
+    nav = f'<nav class="jump">{"".join(nav_links)}</nav>' if nav_links else ""
 
     generated = _format_ts(generated_at)
-    schedule = _load_cron_schedule()
-    next_update = _next_update_ts(generated_at, schedule)
-    toc_nav = "<nav class=\"toc\"><ul>" + "".join(toc_items) + "</ul></nav>"
-    toc_section = (
-        "<section class=\"module module--narrow\" id=\"toc\">"
-        f"{toc_nav}"
-        "</section>"
-    )
+    next_update = _next_update_ts(generated_at, _load_cron_schedule())
+    next_html = "" if next_update == "unknown" else f" · next ~{next_update.removesuffix(' HST')}"
     html = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -564,16 +606,14 @@ def render_html(
 <body>
   <header>
     <h1>{island_name} Dashboard</h1>
-    <p class="meta">{generated} | <a href="https://github.com/islandmagic/sa-dash/issues">Report issue</a></p>
-    <p class="info">
-      Get this page via email by sending a message to <code>query@saildocs.com</code> with <code>send http://kauai.islandmagic.co</code> in the body.
-      Low-bandwidth: <code>send http://kauai.islandmagic.co/digest.txt</code>
-    </p>
+    <p class="meta">{generated}{next_html}</p>
   </header>
-  {event_banner}{banner_html}
-  <div class="modules">{toc_section}{"".join(sections)}</div>
-  <footer class="footer">
+  {banner_html}{event_banner}{nav}
+  <main>{"".join(content)}</main>
+  <footer>
     <p>This page aggregates publicly available data from multiple sources. Information may be delayed, incomplete, or contain errors. Always refer to official sources for confirmation.</p>
+    <p>By email: write to <code>query@saildocs.com</code> with <code>send http://kauai.islandmagic.co</code> in the body, or <code>send http://kauai.islandmagic.co/digest.txt</code> for the short text version.</p>
+    <p><a href="https://github.com/islandmagic/sa-dash/issues">Report an issue</a></p>
   </footer>
 </body>
 </html>
