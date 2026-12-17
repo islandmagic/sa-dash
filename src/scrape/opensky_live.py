@@ -13,6 +13,7 @@ import httpx
 import zstandard as zstd
 
 from src.scrape.base import now_iso
+from src.scrape.status import make_status
 
 
 OPENSKY_STATES_URL = "https://opensky-network.org/api/states/all"
@@ -1059,5 +1060,6 @@ def scrape() -> dict:
         "html": body,
         "error": None,
         "stale": False,
+        "status": make_status("info", f"{len(filtered)} aircraft below 10,000 ft"),
         "layout": "full",
     }

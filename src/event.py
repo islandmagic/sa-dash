@@ -81,6 +81,11 @@ def save_state(path: Path, state: dict[str, Any]) -> None:
     path.write_text(json.dumps(state, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
 
 
+def outage_threshold(customers_served: int) -> int:
+    """Customers out that count as an event."""
+    return max(DEFAULT_OUTAGE_FLOOR, int((customers_served or 0) * DEFAULT_OUTAGE_PCT))
+
+
 def _collect_triggers(providers: list[dict]) -> list[str]:
     reasons: list[str] = []
     by_id = {p.get("id"): p for p in providers if p.get("id")}
@@ -102,8 +107,7 @@ def _collect_triggers(providers: list[dict]) -> list[str]:
         served = int(customers_served) if customers_served else 0
     except (TypeError, ValueError):
         out, served = 0, 0
-    threshold = max(DEFAULT_OUTAGE_FLOOR, int(served * DEFAULT_OUTAGE_PCT) if served else DEFAULT_OUTAGE_FLOOR)
-    if out >= threshold:
+    if out >= outage_threshold(served):
         reasons.append(f"KIUC: {out} customers out")
 
     tropical = by_id.get("tropical_outlook") or {}

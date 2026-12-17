@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 import httpx
 
 from src.scrape.base import fetch_json, now_iso
+from src.scrape.status import rivers_status
 
 USGS_URL = "https://waterdata.usgs.gov/state/Hawaii/"
 USGS_API_KEY = os.getenv("USGS_API_KEY", "")
@@ -460,4 +461,13 @@ def scrape() -> dict:
         "html": block_html,
         "error": None,
         "stale": False,
+        "status": rivers_status(
+            [item.get("flood_status") for item in items],
+            has_levels=any(
+                item.get("location_id") in FLOOD_THRESHOLDS_FT
+                and item.get("parameter_code") in LEVEL_CODES
+                and item.get("value")
+                for item in items
+            ),
+        ),
     }

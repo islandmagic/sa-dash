@@ -7,6 +7,7 @@ import re
 
 from src.scrape.base import now_iso
 from src.scrape.rss import parse_rss, scrape_rss
+from src.scrape.status import tropical_status
 
 CPHC_URL = "https://www.nhc.noaa.gov/index-cp.xml"
 EPAC_URL = "https://www.nhc.noaa.gov/index-ep.xml"
@@ -90,5 +91,6 @@ def scrape() -> dict:
         "text": text,
         "error": None,
         "stale": False,
+        "status": tropical_status(cp_active, ep_active, has_data=bool(cp_items and ep_items)),
         "signals": {"cp_active": cp_active, "ep_active": ep_active},
     }

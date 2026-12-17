@@ -5,6 +5,7 @@ from src.scrape.base import clean_text, fetch_json, now_iso
 from src.hcdp.client import HCDP_BASE_URL, MesonetClient
 from src.hcdp.parse import pivot_latest_measurements
 from src.scrape.precipitation import build_rainfall_details
+from src.scrape.status import weather_status
 
 POINTS_URL = "https://api.weather.gov/points/22.2,-159.42"
 ALERTS_URL = "https://api.weather.gov/alerts?active=true&point=22.21%2C-159.41&limit=500"
@@ -341,9 +342,10 @@ def scrape() -> dict:
 
     try:
         alerts_payload = fetch_json(ALERTS_URL)
-    except Exception:
-        alerts_payload = {}
-    hazards = _extract_hazards_from_api(alerts_payload)
+    except Exception:  # noqa: BLE001 - the forecast is still useful
+        alerts_payload = None
+    alerts_ok = alerts_payload is not None
+    hazards = _extract_hazards_from_api(alerts_payload or {})
     hazard_items = []
     for hazard in hazards:
         description = hazard.get("description", "")
@@ -362,11 +364,15 @@ def scrape() -> dict:
         else:
             hazard_items.append(headline_html)
 
-    hazard_html = (
-        "".join(hazard_items)
-        if hazard_items
-        else "<p>No active hazards.</p>"
-    )
+    if not alerts_ok:
+        hazard_html = (
+            '<p class="status--error">Hazard alerts unavailable. '
+            '<a href="https://www.weather.gov/hfo/">Check weather.gov/hfo</a>.</p>'
+        )
+    elif hazard_items:
+        hazard_html = "".join(hazard_items)
+    else:
+        hazard_html = "<p>No active hazards.</p>"
 
     station_html = _build_station_block()
     try:
@@ -389,6 +395,12 @@ def scrape() -> dict:
         f"{rainfall_html}"
     )
 
+    first = periods[0] if periods else {}
+    temperature = (
+        f"{first['temperature']}°{first.get('temperatureUnit') or 'F'}"
+        if first.get("temperature") is not None
+        else ""
+    )
     alert_events = []
     for hazard in hazards:
         event_name = hazard.get("event") or ""
@@ -400,8 +412,10 @@ def scrape() -> dict:
         text_lines.append("Hazards:")
         for hazard in hazards[:5]:
             text_lines.append(f"- {hazard.get('headline')}")
-    else:
+    elif alerts_ok:
         text_lines.append("- No active hazards.")
+    else:
+        text_lines.append("- Hazard alerts unavailable, check weather.gov/hfo")
     text_lines.append("Forecast:")
     for day_name, day_period, night_period in rows:
         day_short = clean_text(day_period.get("shortForecast", "")) or "N/A"
@@ -431,5 +445,11 @@ def scrape() -> dict:
         "text": "\n".join(text_lines),
         "error": None,
         "stale": False,
+        "status": weather_status(
+            list(dict.fromkeys(h["event"] or h["headline"] for h in hazards))
+            if alerts_ok
+            else None,
+            temperature,
+        ),
         "signals": {"alert_events": alert_events},
     }

@@ -2,6 +2,7 @@ import html
 from datetime import datetime
 
 from src.scrape.base import fetch_json, now_iso
+from src.scrape.status import make_status, plural
 
 
 DATA_URL = "https://mmvk4falrj.execute-api.us-west-2.amazonaws.com/v1/history/lab/23"
@@ -130,9 +131,12 @@ def scrape() -> dict:
             f"<tbody>{table_rows}</tbody>"
             "</table>"
         )
+        high = sum(1 for row in rows if row["indicator"].lower() == "high")
+        summary = f"High bacteria at {high} of {plural(len(rows), 'site')}"
         error = None
         stale = False
     else:
+        summary = "No records"
         body = f"{info_html}<p>No matching water quality records.</p>"
         error = None
         stale = False
@@ -145,4 +149,5 @@ def scrape() -> dict:
         "html": body,
         "error": error,
         "stale": stale,
+        "status": make_status("info", summary),
     }

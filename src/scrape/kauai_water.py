@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from bs4 import BeautifulSoup
 
 from src.scrape.base import clean_text, fetch_html, now_iso
+from src.scrape.status import water_status
 
 
 WATER_URL = "https://www.kauaiwater.org/service-outages/"
@@ -101,4 +102,5 @@ def scrape() -> dict:
         "html": block_html,
         "error": None,
         "stale": False,
+        "status": water_status(items),
     }

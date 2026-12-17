@@ -10,6 +10,7 @@ from bs4 import BeautifulSoup
 from src.scrape.base import clean_text, fetch_html, linkify, now_iso
 from src.scrape.hidot_highways_news import FEED_URL, SITE_URL, fetch_kauai_news
 from src.scrape.rss import render_rss_html
+from src.scrape.status import roads_status
 
 WEATHER_URL = "https://hidot.hawaii.gov/weather-traffic/"
 LANE_URL = "https://hidot.hawaii.gov/highways/roadwork/kauai/"
@@ -217,5 +218,6 @@ def scrape() -> dict:
         "text": "\n".join(text_lines),
         "error": None,
         "stale": False,
+        "status": roads_status([_status_class(r["status"]) for r in rows]),
         "layout": "full",
     }

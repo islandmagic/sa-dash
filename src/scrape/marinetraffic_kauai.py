@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 
 from src.scrape.base import now_iso
+from src.scrape.status import make_status, plural
 
 
 MARINETRAFFIC_BASE = "https://www.marinetraffic.com"
@@ -378,5 +379,8 @@ def scrape() -> dict:
         "html": body,
         "error": None,
         "stale": False,
+        "status": make_status(
+            "info", f"{plural(len(rows), 'vessel')} nearby" if rows else "No vessels nearby"
+        ),
         "layout": "full",
     }

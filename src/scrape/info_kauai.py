@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 import httpx
 
 from src.scrape.base import DEFAULT_HEADERS, now_iso
+from src.scrape.status import make_status
 
 WINLINK_STATUS_BASE = "https://cms.winlink.org/gateway/status"
 WINLINK_STATIONS = ("KH6S", "KH6ESK", "AH7L", "WH6FG")
@@ -372,5 +373,6 @@ def scrape() -> dict:
         "html": body,
         "error": winlink_error,
         "stale": False,
+        "status": make_status("info", "Phone numbers, radio frequencies, Winlink"),
         "layout": "full",
     }

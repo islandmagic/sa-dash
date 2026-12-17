@@ -1,5 +1,6 @@
 from src.scrape.base import now_iso
 from src.scrape.rss import render_rss_html, scrape_rss
+from src.scrape.status import make_status
 
 
 SITE_URL = "https://kauainownews.com/category/kauai-news/"
@@ -19,5 +20,6 @@ def scrape() -> dict:
         "html": block_html,
         "error": None,
         "stale": False,
+        "status": make_status("info", items[0]["title"] if items else "No items"),
         "layout": "full",
     }

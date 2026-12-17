@@ -1,7 +1,9 @@
 import html
 from datetime import datetime, timedelta, timezone
 
+from src.event import outage_threshold
 from src.scrape.base import fetch_json, now_iso
+from src.scrape.status import power_status
 
 
 KIUC_URL = "https://kiuc.outagemap.coop"
@@ -32,12 +34,10 @@ ZIP_NAME = {zip_code: name for zip_code, name in ZIP_ORDER}
 ZIP_INDEX = {zip_code: index for index, (zip_code, _) in enumerate(ZIP_ORDER)}
 
 
-def _format_ts(epoch_ms: int | None) -> str:
+def _parse_ts(epoch_ms: int | None) -> datetime | None:
     if not epoch_ms:
-        return "unknown"
-    hst = timezone(timedelta(hours=-10))
-    dt = datetime.fromtimestamp(epoch_ms / 1000, tz=hst)
-    return dt.strftime("%Y-%m-%d %H:%M HST")
+        return None
+    return datetime.fromtimestamp(epoch_ms / 1000, tz=timezone(timedelta(hours=-10)))
 
 
 def _extract_zip_rows(summary: dict) -> list[tuple[str, str, int, int, float]]:
@@ -72,7 +72,7 @@ def scrape() -> dict:
     link_label = "KIUC Outage Center"
 
     rows = _extract_zip_rows(summary)
-    last_update = _format_ts(summary.get("lastUpdate"))
+    last_update = _parse_ts(summary.get("lastUpdate"))
     total_served = summary.get("totalServed")
     outages = summary.get("outages", [])
     total_out = sum(outage.get("nbrOut", 0) for outage in outages)
@@ -106,12 +106,18 @@ def scrape() -> dict:
     return {
         "id": "kiuc",
         "label": f"Power (<a href=\"{KIUC_URL}\">KIUC</a>)",
-        "retrieved_at": last_update,
+        "retrieved_at": last_update.replace(microsecond=0).isoformat() if last_update else None,
         "source_urls": [KIUC_URL, KIUC_SUMMARY_URL],
         "html": block_html,
         "text": "\n".join(text_lines),
         "error": None,
         "stale": False,
+        "status": power_status(
+            int(total_out or 0) if rows else 0,
+            int(total_served or 0) if rows else 0,
+            outage_threshold(int(total_served or 0)),
+            last_update,
+        ),
         "signals": {
             "customers_out": int(total_out or 0),
             "customers_served": int(total_served or 0) if total_served else 0,

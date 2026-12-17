@@ -3,6 +3,7 @@ import datetime as dt
 import math
 
 from src.scrape.base import now_iso
+from src.scrape.status import make_status
 
 
 HST = dt.timezone(dt.timedelta(hours=-10))
@@ -149,4 +150,5 @@ def scrape() -> dict:
         "html": body,
         "error": None,
         "stale": False,
+        "status": make_status("info", "HST is UTC−10"),
     }

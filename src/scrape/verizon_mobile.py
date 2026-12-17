@@ -7,6 +7,7 @@ import httpx
 
 from src.http_log import log_provider_failure
 from src.scrape.base import now_iso
+from src.scrape.status import town_status
 
 # Example response:
 #
@@ -295,4 +296,5 @@ def scrape() -> dict:
         "text": text,
         "error": None,
         "stale": False,
+        "status": town_status(rows),
     }

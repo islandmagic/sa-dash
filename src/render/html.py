@@ -164,6 +164,28 @@ def _short_time(ts: str | None, generated_at: str | None) -> str:
     return f"{match.group(1)} {match.group(2)}"
 
 
+def _module_status(provider: dict) -> tuple[str, str]:
+    """(level, summary) to display. Old or missing data never counts as ok."""
+    status = provider.get("status") or {}
+    level = status.get("level") or "unknown"
+    summary = str(status.get("summary") or "No data")
+    if provider.get("stale"):
+        summary = f"{summary} (stale)" if status else "No data"
+        if level not in {"warn", "alert"}:
+            level = "unknown"
+    return level, summary
+
+
+def _render_tile(provider: dict) -> str:
+    level, summary = _module_status(provider)
+    title, _ = _split_label(str(provider.get("label", "")))
+    anchor = html_module.escape(str(provider.get("id") or ""))
+    return (
+        f'<a class="lv-{level}" href="#{anchor}"><b>{title}</b>'
+        f"<span>{html_module.escape(summary)}</span></a>"
+    )
+
+
 def _render_module(provider: dict, generated_at: str, collapsed: bool) -> str:
     title, source = _split_label(str(provider.get("label", "")))
     classes = ["module"]
@@ -171,6 +193,9 @@ def _render_module(provider: dict, generated_at: str, collapsed: bool) -> str:
         classes.append("module--stale")
     if provider.get("layout") == "full" or provider.get("full_width") or collapsed:
         classes.append("module--full")
+    level, summary = _module_status(provider)
+    if level in {"warn", "alert"}:
+        classes.append(f"lv-{level}")
 
     retrieved = provider.get("retrieved_at")
     stamp = (
@@ -194,10 +219,10 @@ def _render_module(provider: dict, generated_at: str, collapsed: bool) -> str:
     body = re.sub(r"<(/?)h3\b", r"<\1h4", body)
 
     if collapsed:
-        summary = html_module.escape(str((provider.get("status") or {}).get("summary") or ""))
+        sum_html = html_module.escape(summary) if provider.get("status") else ""
         content = (
             f'<details><summary class="head"><h3>{title}{badge}</h3>'
-            f'<span class="sum">{summary}</span></summary>{meta}{note}{body}</details>'
+            f'<span class="sum">{sum_html}</span></summary>{meta}{note}{body}</details>'
         )
     else:
         content = f'<div class="head"><h3>{title}{badge}</h3>{meta}</div>{note}{body}'
@@ -250,6 +275,7 @@ def render_html(
             continue
         modules.append(provider)
 
+    tiles = []
     nav_links = []
     content = []
     for group in _group_providers(modules, sections):
@@ -257,7 +283,9 @@ def render_html(
         if title:
             group_id = _label_to_id(title)
             content.append(f'<h2 id="{group_id}">{html_module.escape(title)}</h2>')
-            if not group.get("strip"):
+            if group.get("strip"):
+                tiles += [_render_tile(p) for p in group["providers"]]
+            else:
                 nav_title = html_module.escape(group.get("nav") or title)
                 nav_links.append(f'<a href="#{group_id}">{nav_title}</a>')
         collapsed = group.get("collapsed") or []
@@ -270,6 +298,8 @@ def render_html(
     if sections:
         nav_links.append('<a href="digest.txt">Text version</a>')
     nav = f'<nav class="jump">{"".join(nav_links)}</nav>' if nav_links else ""
+    if tiles:
+        nav = f'<nav class="strip" aria-label="Status">{"".join(tiles)}</nav>{nav}'
 
     generated = _format_ts(generated_at)
     next_update = _next_update_ts(generated_at, _load_cron_schedule())

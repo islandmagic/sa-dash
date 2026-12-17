@@ -5,6 +5,7 @@ import httpx
 from src.http_log import log_provider_failure
 from src.scrape.base import now_iso
 from src.scrape.verizon_mobile import TOWNS
+from src.scrape.status import town_status
 
 
 ATT_CHECK_URL = "https://www.att.com/outages/"
@@ -143,4 +144,5 @@ def scrape() -> dict:
         "text": text,
         "error": None,
         "stale": False,
+        "status": town_status(rows),
     }
