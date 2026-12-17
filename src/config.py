@@ -26,7 +26,7 @@ ISLANDS = {
         # Page order. "strip" modules get a tile in the status summary.
         "sections": [
             {
-                "title": "Live status",
+                "title": "Status",
                 "strip": True,
                 "modules": [
                     "weather_kauai",

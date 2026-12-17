@@ -64,7 +64,7 @@ def test_only_background_modules_start_collapsed():
 
 def test_unlisted_module_is_shown_under_other():
     _, soup = _page([_provider("kiuc"), _provider("brand_new")])
-    assert [h.get_text() for h in soup.find_all("h2")] == ["Live status", "Other"]
+    assert [h.get_text() for h in soup.find_all("h2")] == ["Status", "Other"]
     assert soup.find(id="brand_new").get_text()
 
 
@@ -135,3 +135,9 @@ def test_feed_item_escapes_and_keeps_link_out_of_the_summary():
 def test_module_that_never_loaded_gets_a_readable_name():
     _, soup = _page([_provider("att_mobile", label="att_mobile", stale=True)])
     assert soup.select_one("nav.strip b").get_text() == "Att mobile"
+
+
+def test_page_states_its_age_and_never_claims_to_be_live():
+    _, soup = _page()
+    assert soup.header.select_one(".meta").get_text() == "As of 2026-12-17 06:09 HST"
+    assert not re.search(r"\blive\b", soup.body.get_text(" "), re.I)

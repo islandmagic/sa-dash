@@ -839,7 +839,7 @@ def _fetch_adsblol(
 def _error_result(message: str, source_urls: list[str]) -> dict:
     return {
         "id": "opensky_live",
-        "label": "Live Aircraft (OpenSky)",
+        "label": "Air Traffic (OpenSky)",
         "retrieved_at": now_iso(),
         "source_urls": source_urls,
         "html": f"<p>{html.escape(message)}</p>",

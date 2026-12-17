@@ -20,92 +20,6 @@ def _format_ts(ts: str | None) -> str:
         return ts
 
 
-def _load_cron_schedule() -> tuple[int, tuple[int, ...]] | None:
-    workflow_path = (
-        Path(__file__).resolve().parents[2] / ".github" / "workflows" / "generate.yml"
-    )
-    try:
-        contents = workflow_path.read_text(encoding="utf-8")
-    except OSError:
-        return None
-    match = re.search(r'^\s*-\s*cron:\s*"([^"]+)"', contents, flags=re.MULTILINE)
-    if not match:
-        return None
-    cron = match.group(1).strip()
-    parts = cron.split()
-    if len(parts) < 2:
-        return None
-    minute_str, hour_str = parts[0], parts[1]
-    if not minute_str.isdigit():
-        return None
-    minute = int(minute_str)
-    hours: list[int] = []
-    for token in hour_str.split(","):
-        token = token.strip()
-        if not token:
-            continue
-        if token == "*":
-            hours.extend(range(24))
-            continue
-        if "-" in token:
-            start_str, end_str = token.split("-", 1)
-            if not (start_str.isdigit() and end_str.isdigit()):
-                return None
-            start = int(start_str)
-            end = int(end_str)
-            if start > end:
-                return None
-            hours.extend(range(start, end + 1))
-            continue
-        if not token.isdigit():
-            return None
-        hours.append(int(token))
-    if not hours:
-        return None
-    return minute, tuple(sorted(set(hours)))
-
-
-def _next_update_ts(
-    generated_at: str | None, schedule: tuple[int, tuple[int, ...]] | None
-) -> str:
-    if not generated_at:
-        return "unknown"
-    if not schedule:
-        return "unknown"
-    try:
-        parsed = dt.datetime.fromisoformat(generated_at)
-    except ValueError:
-        return "unknown"
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=HST)
-    now_utc = parsed.astimezone(dt.timezone.utc)
-    minute, hours = schedule
-    base_date = now_utc.date()
-    for day_offset in (0, 1):
-        day = base_date + dt.timedelta(days=day_offset)
-        for hour in hours:
-            candidate = dt.datetime(
-                day.year,
-                day.month,
-                day.day,
-                hour,
-                minute,
-                tzinfo=dt.timezone.utc,
-            )
-            if candidate > now_utc:
-                return candidate.astimezone(HST).strftime("%H:%M HST")
-    next_day = base_date + dt.timedelta(days=1)
-    fallback = dt.datetime(
-        next_day.year,
-        next_day.month,
-        next_day.day,
-        hours[0],
-        minute,
-        tzinfo=dt.timezone.utc,
-    )
-    return fallback.astimezone(HST).strftime("%H:%M HST")
-
-
 def _label_to_id(label: str) -> str:
     text = re.sub(r"<[^>]+>", "", label)
     text = re.sub(r"[^a-zA-Z0-9]+", "-", text).strip("-").lower()
@@ -329,8 +243,6 @@ def render_html(
         nav = f'<nav class="strip" aria-label="Status">{"".join(tiles)}</nav>{nav}'
 
     generated = _format_ts(generated_at)
-    next_update = _next_update_ts(generated_at, _load_cron_schedule())
-    next_html = "" if next_update == "unknown" else f" · next ~{next_update.removesuffix(' HST')}"
     html = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -343,12 +255,12 @@ def render_html(
 <body>
   <header>
     <h1>{island_name} Dashboard</h1>
-    <p class="meta">{generated}{next_html}</p>
+    <p class="meta">As of {generated}</p>
   </header>
   {banner_html}{event_banner}{nav}
   <main>{"".join(content)}</main>
   <footer>
-    <p>This page aggregates publicly available data from multiple sources. Information may be delayed, incomplete, or contain errors. Always refer to official sources for confirmation.</p>
+    <p>This page is a snapshot rebuilt about once an hour, sometimes later; check the time at the top. It aggregates publicly available data from multiple sources. Information may be delayed, incomplete, or contain errors. Always refer to official sources for confirmation.</p>
     <p>By email: write to <code>query@saildocs.com</code> with <code>send http://kauai.islandmagic.co</code> in the body, or <code>send http://kauai.islandmagic.co/digest.txt</code> for the short text version.</p>
     <p><a href="https://github.com/islandmagic/sa-dash/issues">Report an issue</a></p>
   </footer>
