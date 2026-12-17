@@ -17,6 +17,18 @@ def test_nws_alert_triggers():
     assert any("Hurricane" in r for r in state["reasons"])
 
 
+def test_high_surf_warning_does_not_trigger():
+    providers = [
+        {
+            "id": "weather_kauai",
+            "signals": {"alert_events": ["High Surf Warning"]},
+        }
+    ]
+    state = evaluate(providers, {})
+    assert state["active"] is False
+    assert state["reasons"] == []
+
+
 def test_kiuc_outage_threshold():
     providers = [
         {

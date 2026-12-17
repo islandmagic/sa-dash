@@ -10,6 +10,7 @@ from typing import Any
 
 HST = dt.timezone(dt.timedelta(hours=-10))
 
+# High Surf Warning is deliberately excluded: no impact for anyone out of the ocean.
 ALERT_EVENTS = {
     "Hurricane Warning",
     "Hurricane Watch",
@@ -18,7 +19,6 @@ ALERT_EVENTS = {
     "Flash Flood Warning",
     "Flood Warning",
     "High Wind Warning",
-    "High Surf Warning",
 }
 TSUNAMI_PREFIX = "Tsunami"
 
