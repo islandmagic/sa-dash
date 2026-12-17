@@ -506,6 +506,10 @@ def render_html(
       padding: 0.18rem 0.4rem;
       vertical-align: top;
     }}
+    .module table.status-table-compact .col-whole-words {{
+      overflow-wrap: normal;
+      word-break: normal;
+    }}
     .module table.status-table-compact tbody tr + tr td {{
       border-top: 1px solid var(--table-row-border);
     }}

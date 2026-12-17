@@ -65,3 +65,20 @@ def test_combined_scrape_includes_news_and_status():
     assert "Kauai bridge update" in result["html"]
     assert "Facility" in result["html"] or "Route" in result["html"]
     assert "hidot_highways_news" not in result["id"]
+
+
+def test_status_url_renders_as_short_link():
+    url = "https://hidot.hawaii.gov/blog/closure/?fbclid=" + "x" * 200
+    page = (
+        "<h2>Kauai</h2><table><tr><td>Route 56</td><td>Highway</td>"
+        f"<td>Bridge closed. Details: {url}</td><td>None</td></tr></table>"
+    )
+    with (
+        patch(
+            "src.scrape.hidot_status.fetch_html",
+            side_effect=lambda u, *a, **k: page if "weather-traffic" in u else "",
+        ),
+        patch("src.scrape.hidot_status.fetch_kauai_news", return_value=[]),
+    ):
+        result = scrape()
+    assert f'Details: <a href="{url}">hidot.hawaii.gov</a></td>' in result["html"]

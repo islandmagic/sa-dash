@@ -7,7 +7,7 @@ import re
 
 from bs4 import BeautifulSoup
 
-from src.scrape.base import clean_text, fetch_html, now_iso
+from src.scrape.base import clean_text, fetch_html, linkify, now_iso
 from src.scrape.hidot_highways_news import FEED_URL, SITE_URL, fetch_kauai_news
 from src.scrape.rss import render_rss_html
 
@@ -161,10 +161,10 @@ def scrape() -> dict:
             css = _status_class(r["status"])
             trs.append(
                 "<tr>"
-                f"<td>{html_module.escape(r['facility'])}</td>"
-                f"<td>{html_module.escape(r['type'])}</td>"
-                f'<td class="status-cell {css}">{html_module.escape(r["status"])}</td>'
-                f"<td>{html_module.escape(r['notes'][:240])}</td>"
+                f'<td class="col-whole-words">{html_module.escape(r["facility"])}</td>'
+                f'<td class="col-whole-words">{html_module.escape(r["type"])}</td>'
+                f'<td class="status-cell {css}">{linkify(r["status"])}</td>'
+                f"<td>{linkify(r['notes'], limit=240)}</td>"
                 "</tr>"
             )
             text_lines.append(
@@ -172,7 +172,9 @@ def scrape() -> dict:
             )
         parts.append(
             "<table><thead><tr>"
-            "<th>Facility</th><th>Type</th><th>Status</th><th>Notes</th>"
+            '<th class="col-whole-words">Facility</th>'
+            '<th class="col-whole-words">Type</th>'
+            "<th>Status</th><th>Notes</th>"
             "</tr></thead>"
             f"<tbody>{''.join(trs)}</tbody></table>"
         )
@@ -186,7 +188,7 @@ def scrape() -> dict:
         for c in closures:
             route = html_module.escape(c["route"])
             place = html_module.escape(c["place"])
-            detail = html_module.escape(c["detail"][:300])
+            detail = linkify(c["detail"], limit=300)
             items.append(f"<li><strong>{route} — {place}</strong>: {detail}</li>")
             text_lines.append(f"- Lane: {c['route']} {c['place']}")
         parts.append(

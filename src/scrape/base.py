@@ -1,7 +1,8 @@
 import datetime as dt
+import html as html_module
 import re
 from typing import Iterable, Optional
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
@@ -36,6 +37,54 @@ def fetch_json(url: str, timeout: float = 10.0) -> dict:
 def clean_text(text: str) -> str:
     text = re.sub(r"\s+", " ", text or "").strip()
     return text
+
+
+_URL_RE = re.compile(r"https?://[^\s<>\"']+", re.I)
+
+
+def linkify(text: str, limit: int | None = None) -> str:
+    """Escape text for HTML, turning bare URLs into links labelled by hostname.
+
+    The short label keeps long URLs from stretching table columns. `limit` caps
+    the visible characters without ever cutting a URL in half.
+    """
+    text = text or ""
+    out: list[str] = []
+    used = 0
+    pos = 0
+
+    def _add_text(chunk: str) -> bool:
+        """Append plain text; False once the limit is reached."""
+        nonlocal used
+        if limit is not None and used + len(chunk) >= limit:
+            out.append(html_module.escape(chunk[: limit - used]))
+            return False
+        out.append(html_module.escape(chunk))
+        used += len(chunk)
+        return True
+
+    for match in _URL_RE.finditer(text):
+        url = match.group(0).rstrip(".,;:!?")
+        if url.endswith(")") and "(" not in url:
+            url = url.rstrip(").,;:!?")
+        try:
+            host = urlsplit(url).hostname
+        except ValueError:
+            host = None
+        if not host:
+            continue
+        if not _add_text(text[pos : match.start()]):
+            return "".join(out)
+        label = host.removeprefix("www.")
+        out.append(
+            f'<a href="{html_module.escape(url)}">{html_module.escape(label)}</a>'
+        )
+        used += len(label)
+        pos = match.start() + len(url)
+        if limit is not None and used >= limit:
+            return "".join(out)
+    _add_text(text[pos:])
+    return "".join(out)
 
 
 def extract_page_summary(html: str) -> tuple[Optional[str], Optional[str]]:
