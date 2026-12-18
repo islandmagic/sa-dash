@@ -101,3 +101,17 @@ def test_digest_includes_mobile_status_not_just_header():
     assert "Kilauea: OK" in digest
     assert "AT&T: Princeville: OK" in digest
     assert "Town | Status | Detail" not in digest
+
+
+def test_digest_headers_omit_source_parenthetical():
+    providers = [
+        {"id": "kiuc", "label": "Power (KIUC)", "text": "All clear"},
+        {"id": "hidot_status", "label": "Roads &amp; Harbors (HDOT)", "text": "Open"},
+        {"id": "weather_kauai", "label": "Weather (NWS, HCDP Mesonet)", "text": "Sunny"},
+    ]
+    digest = render_digest("Kauai", providers, "2026-10-14T12:00:00-10:00")
+    assert "== Power ==" in digest
+    assert "== Roads & Harbors ==" in digest
+    assert "== Weather ==" in digest
+    assert "(KIUC)" not in digest
+    assert "(HDOT)" not in digest

@@ -126,7 +126,10 @@ def html_to_text(fragment: str) -> str:
 
 
 def _label_plain(label: str) -> str:
-    return html.unescape(re.sub(r"<[^>]+>", "", label or "")).strip() or "Section"
+    text = html.unescape(re.sub(r"<[^>]+>", "", label or "")).strip()
+    # Drop trailing "(source)" attribution to save bytes over the air.
+    text = re.sub(r"\s*\([^()]*\)\s*$", "", text).strip()
+    return text or "Section"
 
 
 def _cap(text: str, limit: int) -> str:
