@@ -78,7 +78,6 @@ def _digest_lines(
     total_out: int,
     total_served: int,
     last_update: datetime | None,
-    max_towns: int = 8,
 ) -> list[str]:
     """Total, longest unplanned outage, then only the towns with customers out."""
     pct = f" ({total_out / total_served * 100:.1f}%)" if total_served else ""
@@ -91,10 +90,8 @@ def _digest_lines(
         head += f", longest out {_age(last_update - min(starts))}"
     lines = [head]
     hit = sorted((r for r in rows if r[2] > 0), key=lambda r: r[4], reverse=True)
-    towns = [f"{name} {affected}/{served} {pct_out:.0f}%" for _, name, affected, served, pct_out in hit]
-    if towns:
-        extra = f"; +{len(towns) - max_towns} more" if len(towns) > max_towns else ""
-        lines.append("; ".join(towns[:max_towns]) + extra)
+    # One town per line: a newline costs no more than "; " and reads better.
+    lines += [f"{name} {affected}/{served} {pct_out:.0f}%" for _, name, affected, served, pct_out in hit]
     return lines
 
 

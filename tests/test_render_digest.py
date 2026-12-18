@@ -124,7 +124,7 @@ def _hurricane():
         },
         {
             "id": "kiuc",
-            "text": "21,400 out of 36,316 (58.9%), longest out 2d\n" + "; ".join(f"Town{i} 900/1000 90%" for i in range(8)),
+            "text": "21,400 out of 36,316 (58.9%), longest out 2d\n" + "\n".join(f"Town{i} 900/1000 90%" for i in range(8)),
             "status": {"level": "alert", "summary": "21,400 out"},
         },
         {

@@ -54,7 +54,7 @@ def test_power_lists_only_towns_out_sorted_with_longest_outage():
     updated = _parse_ts(1797090676000)
     started = 1797090676000 - 50 * 3600 * 1000
     lines = kiuc_lines(rows, [{"timeOff": started, "planned": False}], 132, 36316, updated)
-    assert lines == ["132 out of 36,316 (0.4%), longest out 2d", "Waimea 122/1077 11%; Kapaa 10/8810 0%"]
+    assert lines == ["132 out of 36,316 (0.4%), longest out 2d", "Waimea 122/1077 11%", "Kapaa 10/8810 0%"]
 
 
 def test_roads_skip_open_routes_and_old_news():
@@ -67,7 +67,8 @@ def test_roads_skip_open_routes_and_old_news():
         {"title": "Old closure", "published": "2026-11-01 08:00 HST"},
     ]
     assert hdot_lines(rows, news, now=NOW) == [
-        "- Route 56: Closed - Landslide at mile 5.",
+        "- Route 56: Closed",
+        "  Landslide at mile 5.",
         "- New closure (12-17 08:00)",
     ]
     assert hdot_lines([rows[1]], [], now=NOW) == ["HDOT: all routes and harbors open"]

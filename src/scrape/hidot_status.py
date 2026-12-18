@@ -141,12 +141,14 @@ def _digest_lines(rows: list[dict], news_items: list[dict], now: dt.datetime | N
     if not rows:
         lines = ["HDOT status table unavailable"]
     else:
-        lines = [
-            f"- {r['facility']}: {first_sentence(r['status'])}"
-            + (f" - {first_sentence(r['notes'])}" if r.get("notes") else "")
-            for r in rows
-            if _status_class(r["status"]) != "status-green"
-        ]
+        lines = []
+        for r in rows:
+            if _status_class(r["status"]) == "status-green":
+                continue
+            # Status and notes are often separate dated updates: one line each.
+            lines.append(f"- {r['facility']}: {first_sentence(r['status'], limit=200)}")
+            if r.get("notes"):
+                lines.append(f"  {first_sentence(r['notes'])}")
         if not lines:
             lines = ["HDOT: all routes and harbors open"]
     now = now or dt.datetime.now(tz=dt.timezone(dt.timedelta(hours=-10)))
