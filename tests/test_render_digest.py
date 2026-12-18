@@ -58,7 +58,7 @@ def test_render_digest_ordering_and_cap():
     assert "Weather" in digest
     assert "excluded" not in digest.lower() or "Air Traffic" not in digest
     assert "time_wheel" not in digest.lower()
-    assert "digest.txt" in digest
+    assert "digest.txt" not in digest
     assert len(digest) <= 12_500
 
 
@@ -237,9 +237,18 @@ def test_over_budget_drops_lowest_priority_sections(monkeypatch):
     assert "!! Verizon: 3 outages" in digest  # status line survives the trim
 
 
+def test_county_section_gets_a_larger_cap():
+    lines = "\n".join(f"- 12-17 0{i}:00 County update number {i} with a fairly long headline here" for i in range(6))
+    providers = [{"id": "county_alerts", "text": "- 4 road closure(s) (12-11):\n  Road A\n  Road B\n" + lines,
+                  "status": {"level": "warn", "summary": "4 road closures"}}]
+    digest = render_digest("Kauai", providers, "2026-12-18T10:00:00-10:00")
+    assert "County update number 5" in digest
+    assert "\n...\n" not in digest
+
+
 def test_long_section_is_cut_at_a_line():
     digest = render_digest("Kauai", _hurricane()[3:4], "2026-12-18T10:00:00-10:00")
-    roads = digest.split("== ROADS ==\n")[1].split("\n\n")[0]
+    roads = digest.split("== ROADS ==\n")[1].split("\n\n")[0].rstrip("\n")
     assert roads.endswith("\n...")
     assert all(line.endswith(".") for line in roads.splitlines()[:-1])
 

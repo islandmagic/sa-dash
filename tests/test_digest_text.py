@@ -101,13 +101,24 @@ def test_county_prints_board_values_and_emergency_news_only():
     entries = [
         {"source": "GD-PIO", "glance": [], "title": "Shelters open at Kapaa High", "date": "2026-12-17", "time": "10:00"},
         {"source": "GD-PIO", "glance": [], "title": "Council recognizes bowler", "date": "2026-12-17", "time": "09:00"},
+        {"source": "GD-PIO", "glance": [], "title": "Officials advise no swimming on north shores", "date": "2026-12-17", "time": "08:00"},
+        {"source": "GD-PIO", "glance": [], "title": "KPD's 104th Recruit Class Graduates Eight", "date": "2026-12-17", "time": "07:00"},
     ]
     text = county_text(board, entries, [])
     assert "Kuhio Hwy at Hanalei Bridge" in text
     assert "Boil water Kapaa: issued" in text
     assert "Lihue" not in text  # canceled
     assert "60% restored" not in text  # shown in the power section
-    assert "Shelters open" in text and "bowler" not in text
+    assert "Shelters open" in text and "no swimming" in text
+    assert "bowler" not in text and "Recruit" not in text
+
+
+def test_county_keeps_six_news_items():
+    entries = [
+        {"source": "GD-PIO", "glance": [], "title": f"Update {i}", "date": "2026-12-17", "time": f"0{i}:00"}
+        for i in range(8)
+    ]
+    assert county_text({}, entries, []).count("Update ") == 6
 
 
 def test_county_status_ignores_old_and_lifted_facts():

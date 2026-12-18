@@ -243,12 +243,14 @@ def _render_entries(entries: list[dict]) -> str:
     return "".join(blocks) if blocks else "<p>No recent county news.</p>"
 
 
-EMERGENCY_WORDS = re.compile(
-    r"clos|shelter|boil|outage|warning|watch|debris|curfew|evacuat|restor|distribution|"
-    r"water|power|road|emergency|flood|storm|hurricane|delay|landfill|transfer station|reopen",
+# Routine civic news left out of the radio digest. A deny-list, so an
+# unexpected emergency headline is never dropped for missing a keyword.
+ROUTINE_NEWS = re.compile(
+    r"\b(recogniz|graduat|nominat|honou?r|award|celebrat|proclamation|recruit class|"
+    r"leadership board|championship|anniversary|congratulat)",
     re.I,
 )
-DIGEST_NEWS = 5
+DIGEST_NEWS = 6
 POWER_FACTS = {"power_restored_pct", "customers_out", "transmission_lines"}
 
 
@@ -276,7 +278,7 @@ def _digest_text(board: dict, entries: list[dict], notes: list[dict]) -> str:
     )
     if glance:
         lines += [f"- {g}" for g in glance]
-    news = [e for e in entries if EMERGENCY_WORDS.search(e["title"])][:DIGEST_NEWS]
+    news = [e for e in entries if not ROUTINE_NEWS.search(e["title"])][:DIGEST_NEWS]
     lines += [f"- {_when(e)} {e['title']}" for e in news]
     if notes:
         lines += [f"- Note: {n.get('subject')}" for n in notes[:2]]

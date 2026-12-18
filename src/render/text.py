@@ -33,9 +33,10 @@ LEVEL_MARK = {"alert": "!!", "warn": "! ", "unknown": "? "}
 LEVEL_RANK = {"alert": 0, "warn": 1, "unknown": 2, "info": 3, "ok": 3}
 
 SECTION_CHAR_CAP = 500
+# Modules that need more room than the default cap.
+MODULE_CHAR_CAPS = {"county_alerts": 1000}
 EVENT_TARGET = 3000
 DIGEST_CHAR_CAP = 12_000
-SOURCE_URL = "http://kauai.islandmagic.co/digest.txt"
 
 
 _HAWAIIAN_MAP = str.maketrans(
@@ -227,7 +228,7 @@ def _module_body(pid: str, provider: dict) -> str:
     body = _provider_text(provider)
     if pid in {"verizon_mobile", "att_mobile"}:
         body = _mobile_summary(body)
-    return _cap(body, SECTION_CHAR_CAP) if body else ""
+    return _cap(body, MODULE_CHAR_CAPS.get(pid, SECTION_CHAR_CAP)) if body else ""
 
 
 def _status_block(
@@ -323,15 +324,12 @@ def render_digest(
         if bodies:
             sections.append((section, bodies))
 
-    footer = f"-- {SOURCE_URL}"
-
     def assemble(kept: list[tuple[str, list[str]]], dropped: list[str]) -> str:
         out = list(parts)
         for section, bodies in kept:
             out += ["", f"== {section} =="] + bodies
         if dropped:
             out += ["", "(trimmed for size: " + ", ".join(s.lower() for s in dropped) + ")"]
-        out += ["", footer]
         return "\n".join(out).strip() + "\n"
 
     dropped: list[str] = []
