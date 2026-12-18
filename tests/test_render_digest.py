@@ -175,6 +175,24 @@ def test_ok_modules_have_no_detail_section_but_threats_always_print():
     assert "== THREATS ==" in digest
 
 
+def test_county_news_prints_when_county_is_ok():
+    digest = render_digest(
+        "Kauai", [_ok("county_alerts", "No active notices", "- 12-17 16:17 High Surf Warning extended")],
+        "2026-12-18T10:00:00-10:00",
+    )
+    assert "ok County" in digest
+    assert "== COUNTY ==\n- 12-17 16:17 High Surf Warning extended" in digest
+
+
+def test_budget_can_trim_county_but_never_threats(monkeypatch):
+    import src.render.text as text
+
+    monkeypatch.setattr(text, "EVENT_TARGET", 900)
+    digest = render_digest("Kauai", _hurricane(), "2026-12-18T10:00:00-10:00")
+    assert "== THREATS ==" in digest
+    assert "== COUNTY ==" not in digest and "county" in digest.split("(trimmed for size: ")[1]
+
+
 def test_stale_module_shows_unknown_with_age():
     provider = _ok("kiuc", "267 out")
     provider.update(stale=True, retrieved_at="2026-10-14T19:19:00-10:00")

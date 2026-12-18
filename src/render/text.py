@@ -27,7 +27,10 @@ DIGEST_MODULES = (
 )
 # Detail sections, most important first. Over budget, the last ones go first.
 SECTION_ORDER = ("THREATS", "POWER", "ROADS", "WATER", "COUNTY", "MOBILE", "WASTE/DEBRIS")
-ALWAYS_SHOWN = {"THREATS"}
+# Printed even when the module is ok: threats, and county news worth reading anyway.
+ALWAYS_SHOWN = {"THREATS", "COUNTY"}
+# Never dropped to meet the size budget.
+NEVER_TRIMMED = {"THREATS"}
 
 LEVEL_MARK = {"alert": "!!", "warn": "! ", "unknown": "? "}
 LEVEL_RANK = {"alert": 0, "warn": 1, "unknown": 2, "info": 3, "ok": 3}
@@ -334,8 +337,11 @@ def render_digest(
 
     dropped: list[str] = []
     digest = assemble(sections, dropped)
-    while len(digest) > EVENT_TARGET and len(sections) > 1 and sections[-1][0] not in ALWAYS_SHOWN:
-        dropped.insert(0, sections.pop()[0])
+    while len(digest) > EVENT_TARGET:
+        trimmable = [i for i, (name, _) in enumerate(sections) if name not in NEVER_TRIMMED]
+        if not trimmable:
+            break
+        dropped.insert(0, sections.pop(trimmable[-1])[0])
         digest = assemble(sections, dropped)
 
     digest = ascii_fold(digest)
