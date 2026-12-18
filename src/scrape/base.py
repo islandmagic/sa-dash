@@ -197,3 +197,37 @@ def scrape_news_provider(provider: dict) -> dict:
         "error": None,
         "stale": False,
     }
+
+
+def short_hst(value: str | None) -> str:
+    """'MM-DD HH:MM' in HST from an ISO timestamp, or '' when unparseable."""
+    if not value:
+        return ""
+    try:
+        parsed = dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        m = re.match(r"\d{4}-(\d{2}-\d{2})[ T](\d{2}:\d{2})", str(value))
+        return f"{m[1]} {m[2]}" if m else ""
+    hst = dt.timezone(dt.timedelta(hours=-10))
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(hst)
+    return parsed.strftime("%m-%d %H:%M")
+
+
+_ABBREVIATIONS = {
+    "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+    "st", "rd", "ave", "hwy", "rte", "no", "mt", "dr", "mr", "ms", "approx", "vs",
+}
+
+
+def first_sentence(text: str, limit: int = 140) -> str:
+    """First sentence, without URLs (dead weight over radio), cut at a word."""
+    text = re.sub(r"\s*(?:Details:\s*)?https?://\S+", "", text or "")
+    text = clean_text(text)
+    for m in re.finditer(r"(\w+)[.!?]\)?\s+(?=[A-Z0-9])", text):
+        if m[1].lower() not in _ABBREVIATIONS and not m[1].isupper():
+            text = text[: m.end()].rstrip()
+            break
+    if len(text) > limit:
+        text = text[: limit - 3].rsplit(" ", 1)[0] + "..."
+    return text

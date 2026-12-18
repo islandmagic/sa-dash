@@ -85,8 +85,7 @@ def run(monkeypatch):
 
 
 def _titles(result):
-    lines = result["text"].split("Recent county news:\n")[1].splitlines()
-    return [line.split("] ", 1)[1] for line in lines if "] " in line]
+    return [item["title"] for item in result["news"]]
 
 
 def test_release_date_and_title():

@@ -67,6 +67,37 @@ def _pct_class(pct_out: float) -> str:
     return "status-red"
 
 
+def _age(delta: timedelta) -> str:
+    hours = int(delta.total_seconds() // 3600)
+    return f"{hours // 24}d" if hours >= 48 else f"{max(hours, 0)}h"
+
+
+def _digest_lines(
+    rows: list[tuple[str, str, int, int, float]],
+    outages: list[dict],
+    total_out: int,
+    total_served: int,
+    last_update: datetime | None,
+    max_towns: int = 8,
+) -> list[str]:
+    """Total, longest unplanned outage, then only the towns with customers out."""
+    pct = f" ({total_out / total_served * 100:.1f}%)" if total_served else ""
+    head = f"{total_out:,} out of {total_served:,}{pct}" if total_served else f"{total_out:,} out"
+    starts = [
+        _parse_ts(o.get("timeOff")) for o in outages if not o.get("planned") and o.get("timeOff")
+    ]
+    starts = [t for t in starts if t]
+    if starts and last_update:
+        head += f", longest out {_age(last_update - min(starts))}"
+    lines = [head]
+    hit = sorted((r for r in rows if r[2] > 0), key=lambda r: r[4], reverse=True)
+    towns = [f"{name} {affected}/{served} {pct_out:.0f}%" for _, name, affected, served, pct_out in hit]
+    if towns:
+        extra = f"; +{len(towns) - max_towns} more" if len(towns) > max_towns else ""
+        lines.append("; ".join(towns[:max_towns]) + extra)
+    return lines
+
+
 def scrape() -> dict:
     summary = fetch_json(KIUC_SUMMARY_URL)
     link_label = "KIUC Outage Center"
@@ -99,9 +130,7 @@ def scrape() -> dict:
 
     block_html = "".join(parts)
 
-    text_lines = [f"Power outages: {total_out or 0} (served {total_served or '?'})"]
-    for zip_code, name, affected, served, pct_out in rows:
-        text_lines.append(f"- {name}: {affected}/{served} ({pct_out:.0f}%)")
+    text_lines = _digest_lines(rows, outages, int(total_out or 0), int(total_served or 0), last_update)
 
     return {
         "id": "kiuc",

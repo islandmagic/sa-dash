@@ -5,7 +5,7 @@ import httpx
 from src.http_log import log_provider_failure
 from src.scrape.base import now_iso
 from src.scrape.verizon_mobile import TOWNS
-from src.scrape.status import town_status
+from src.scrape.status import town_digest, town_status
 
 
 ATT_CHECK_URL = "https://www.att.com/outages/"
@@ -132,8 +132,7 @@ def scrape() -> dict:
         "</table>"
     )
 
-    text_parts = [f"{row['town']}: {row['status']}" for row in rows]
-    text = "AT&T: " + "; ".join(text_parts) if text_parts else "AT&T: no data"
+    text = town_digest("AT&T", rows)
 
     return {
         "id": "att_mobile",

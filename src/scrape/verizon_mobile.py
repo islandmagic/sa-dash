@@ -6,8 +6,8 @@ import time
 import httpx
 
 from src.http_log import log_provider_failure
-from src.scrape.base import now_iso
-from src.scrape.status import town_status
+from src.scrape.base import now_iso, short_hst
+from src.scrape.status import town_digest, town_status
 
 # Example response:
 #
@@ -205,11 +205,18 @@ def _request_outage(town: dict, token: str) -> httpx.Response:
         return client.post(VERIZON_URL, json=_payload_for_town(town), headers=headers)
 
 
-def _fetch_outage(town: dict) -> tuple[str, str, str | None]:
+def clean_etr(value: str) -> str:
+    """Verizon's estimated restoration as 'MM-DD HH:MM' when it parses, else trimmed raw."""
+    value = (value or "").strip()
+    return short_hst(value) or value[:20]
+
+
+def _fetch_outage(town: dict) -> tuple[str, str, str | None, str]:
+    """(status, css class, detail, estimated restoration or '')."""
     token = _get_token()
     if not token:
         print("Verizon outage check failed: token fetch failed.")
-        return "Unknown", "", "Token fetch failed."
+        return "Unknown", "", "Token fetch failed.", ""
 
     response = None
     try:
@@ -218,7 +225,7 @@ def _fetch_outage(town: dict) -> tuple[str, str, str | None]:
             token = _get_token(force_refresh=True)
             if not token:
                 print("Verizon outage check failed: token refresh failed.")
-                return "Unknown", "", "Token refresh failed."
+                return "Unknown", "", "Token refresh failed.", ""
             response = _request_outage(town, token)
         response.raise_for_status()
         payload = response.json()
@@ -237,35 +244,38 @@ def _fetch_outage(town: dict) -> tuple[str, str, str | None]:
                 f"for {town_name}",
                 exc=exc,
             )
-        return "Unknown", "", "Fetch failed."
+        return "Unknown", "", "Fetch failed.", ""
 
     outages = payload.get("outages", [])
     outage_type = None
     outage_header = None
     outage_subtype = None
+    etr = ""
     if outages:
+        etr = clean_etr(outages[0].get("etrDate") or outages[0].get("ETRH") or "")
         outage_type = outages[0].get("outageType")
         outage_subtype = outages[0].get("outageSubType")
         outage_header = outages[0].get("outageHeader")
     if outage_type == "NONE":
-        return "OK", "status-green", None
+        return "OK", "status-green", None, ""
     if outage_subtype == "NON_OUTAGE_ALARM":
-        return "Degraded", "status-yellow", outage_header
+        return "Degraded", "status-yellow", outage_header, etr
     if outage_type:
-        return "Outage", "status-red", outage_header
-    return "Unknown", "", None
+        return "Outage", "status-red", outage_header, etr
+    return "Unknown", "", None, ""
 
 
 def scrape() -> dict:
     rows = []
     for town in TOWNS:
-        status, status_class, detail = _fetch_outage(town)
+        status, status_class, detail, etr = _fetch_outage(town)
         rows.append(
             {
                 "town": town["town"],
                 "status": status,
                 "status_class": status_class,
                 "detail": detail or "",
+                "etr": etr,
             }
         )
 
@@ -284,8 +294,7 @@ def scrape() -> dict:
         "</table>"
     )
 
-    text_parts = [f"{row['town']}: {row['status']}" for row in rows]
-    text = "Verizon: " + "; ".join(text_parts) if text_parts else "Verizon: no data"
+    text = town_digest("Verizon", rows)
 
     return {
         "id": "verizon_mobile",

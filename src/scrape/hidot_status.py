@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import html as html_module
 import re
 
 from bs4 import BeautifulSoup
 
-from src.scrape.base import clean_text, fetch_html, linkify, now_iso
+from src.scrape.base import clean_text, fetch_html, first_sentence, linkify, now_iso
 from src.scrape.hidot_highways_news import FEED_URL, SITE_URL, fetch_kauai_news
 from src.scrape.rss import render_rss_html
 from src.scrape.status import roads_status
@@ -135,6 +136,26 @@ def _parse_lane_closures(page_html: str) -> tuple[str, list[dict]]:
     return week, entries[:15]
 
 
+def _digest_lines(rows: list[dict], news_items: list[dict], now: dt.datetime | None = None) -> list[str]:
+    """HDOT routes and harbors that are not fully open, plus news from the last 3 days."""
+    if not rows:
+        lines = ["HDOT status table unavailable"]
+    else:
+        lines = [
+            f"- {r['facility']}: {first_sentence(r['status'])}"
+            + (f" - {first_sentence(r['notes'])}" if r.get("notes") else "")
+            for r in rows
+            if _status_class(r["status"]) != "status-green"
+        ]
+        if not lines:
+            lines = ["HDOT: all routes and harbors open"]
+    now = now or dt.datetime.now(tz=dt.timezone(dt.timedelta(hours=-10)))
+    cutoff = (now - dt.timedelta(days=3)).strftime("%Y-%m-%d")
+    recent = [i for i in news_items if (i.get("published") or "")[:10] >= cutoff]
+    lines += [f"- {i.get('title')} ({(i.get('published') or '')[5:16]})" for i in recent[:3]]
+    return lines
+
+
 def scrape() -> dict:
     weather_html = fetch_html(WEATHER_URL)
     rows = _parse_kauai_table(weather_html)
@@ -154,7 +175,7 @@ def scrape() -> dict:
         news_items = []
 
     parts: list[str] = []
-    text_lines: list[str] = ["Roads & harbors (HDOT):"]
+    text_lines = _digest_lines(rows, news_items)
 
     if rows:
         trs = []
@@ -168,9 +189,6 @@ def scrape() -> dict:
                 f"<td>{linkify(r['notes'], limit=240)}</td>"
                 "</tr>"
             )
-            text_lines.append(
-                f"- {r['facility']}: {r['status']} — {r['notes'][:120]}"
-            )
         parts.append(
             "<table><thead><tr>"
             "<th>Facility</th><th>Type</th><th>Status</th><th>Notes</th>"
@@ -179,7 +197,6 @@ def scrape() -> dict:
         )
     else:
         parts.append("<p>Kauai status table unavailable.</p>")
-        text_lines.append("- status table unavailable")
 
     if closures:
         week_label = html_module.escape(week) if week else "Weekly lane closures"
@@ -189,7 +206,6 @@ def scrape() -> dict:
             place = html_module.escape(c["place"])
             detail = linkify(c["detail"], limit=300)
             items.append(f"<li><strong>{route} — {place}</strong>: {detail}</li>")
-            text_lines.append(f"- Lane: {c['route']} {c['place']}")
         parts.append(
             f"<details><summary>{week_label}</summary>"
             f"<ul>{''.join(items)}</ul></details>"
@@ -201,11 +217,6 @@ def scrape() -> dict:
             "<details><summary>HDOT highway news</summary>"
             f"<div>{news_html}</div></details>"
         )
-        text_lines.append("News:")
-        for item in news_items:
-            text_lines.append(
-                f"- {item.get('title')} ({item.get('published') or ''})"
-            )
 
     return {
         "id": "hidot_status",

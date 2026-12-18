@@ -123,3 +123,104 @@ def rivers_status(flood: list[str | None], has_levels: bool) -> dict[str, str]:
     if not has_levels:
         return make_status("unknown", "No data")
     return make_status("ok", "Below flood stage")
+
+
+def display_status(provider: dict) -> tuple[str, str]:
+    """(level, summary) to display. Old or missing data never counts as ok."""
+    status = provider.get("status") or {}
+    level = status.get("level") or "unknown"
+    summary = str(status.get("summary") or "No data")
+    if provider.get("stale"):
+        summary = f"{summary} (stale)" if status else "No data"
+        if level not in {"warn", "alert"}:
+            level = "unknown"
+    return level, summary
+
+
+def waste_status(rows: list[dict]) -> dict[str, str]:
+    """Solid waste sites: anything short of full service counts as limited."""
+    if not rows:
+        return make_status("unknown", "No data")
+    states = [(r.get("status") or "").lower() for r in rows]
+    unread = sum(1 for s in states if not s or "unavailable" in s and s.startswith("status"))
+    closed = sum(1 for s in states if "closed" in s)
+    limited = len(states) - unread - closed - sum(1 for s in states if s.startswith("all services"))
+    if closed:
+        return make_status("warn", plural(closed, "site") + " closed")
+    if limited:
+        return make_status("warn", plural(limited, "site") + " limited")
+    if unread:
+        return make_status("unknown", plural(unread, "site") + " unreadable")
+    return make_status("ok", "All services")
+
+
+def recovery_status(sites: list[dict]) -> dict[str, str]:
+    if not sites:
+        return make_status("unknown", "No data")
+    closed = [s for s in sites if s.get("status") == "closed"]
+    if closed:
+        return make_status("warn", plural(len(closed), "site") + " closed")
+    return make_status("ok", "Sites open")
+
+
+def _board_recent(entry: dict, now: dt.datetime, days: int) -> bool:
+    at = entry.get("at") or ""
+    try:
+        when = dt.datetime.fromisoformat(at.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=HST)
+    return now - when <= dt.timedelta(days=days)
+
+
+def active_board(
+    board: dict[str, dict], now: dt.datetime | None = None, days: int = 7
+) -> dict[str, dict]:
+    """County status-board facts from the last `days` that still describe a problem."""
+    now = (now or dt.datetime.now(tz=HST)).astimezone(HST)
+    active = {}
+    for key, entry in (board or {}).items():
+        if not _board_recent(entry, now, days):
+            continue
+        value = entry.get("value")
+        if isinstance(value, str) and value in {"canceled", "lifted", "open"}:
+            continue
+        active[key] = entry
+    return active
+
+
+def county_status(board: dict[str, dict], has_data: bool, now: dt.datetime | None = None) -> dict[str, str]:
+    if not has_data:
+        return make_status("unknown", "No data")
+    active = active_board(board, now)
+    closures = len((active.get("road_closures") or {}).get("value") or [])
+    boil = sum(1 for key in active if key.startswith("boil_water:"))
+    bits = []
+    if closures:
+        bits.append(plural(closures, "road closure"))
+    if boil:
+        bits.append(plural(boil, "boil-water notice"))
+    if bits:
+        return make_status("warn", ", ".join(bits))
+    if active:
+        return make_status("warn", plural(len(active), "notice"))
+    return make_status("ok", "No active notices")
+
+
+def town_digest(carrier: str, rows: list[dict]) -> str:
+    """'Verizon outage: Lihue (ETR ...); degraded: Kapaa' or 'Verizon: all OK'."""
+    if not rows:
+        return f"{carrier}: no data"
+    groups: dict[str, list[str]] = {}
+    for row in rows:
+        status = row.get("status") or "Unknown"
+        if status == "OK":
+            continue
+        etr = f" (ETR {row['etr']})" if row.get("etr") else ""
+        groups.setdefault(status.lower(), []).append(f"{row['town']}{etr}")
+    if not groups:
+        return f"{carrier}: all OK"
+    order = ["outage", "degraded", "unknown"]
+    parts = [f"{k}: {', '.join(groups[k])}" for k in sorted(groups, key=lambda k: (order.index(k) if k in order else 9, k))]
+    return f"{carrier} " + "; ".join(parts)

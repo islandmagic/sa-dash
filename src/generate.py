@@ -1,5 +1,6 @@
 import argparse
 import datetime as dt
+import json
 import os
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from src.config import ISLANDS
 from src.event import evaluate, load_state, save_state, should_send_digest
 from src.notify.winlink import send_digest
 from src.render.html import render_html
-from src.render.text import render_digest
+from src.render.text import digest_state, render_digest
 from src.scrape.base import now_iso
 from src.scrape.cache import load_cache, save_cache
 from src.scrape.registry import get_scraper
@@ -23,6 +24,14 @@ COMMITTED_CACHE_SCRAPERS = frozenset({"marinetraffic_kauai", "county_alerts"})
 
 def _uses_committed_cache(scraper_name: str) -> bool:
     return scraper_name in COMMITTED_CACHE_SCRAPERS
+
+
+def _load_digest_state(path: Path) -> dict | None:
+    """What the last sent digest said, for change marks; None before the first send."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
 
 
 def scrape_with_cache(scraper_name: str, cache_dir: Path, offline: bool) -> dict:
@@ -102,7 +111,14 @@ def generate_island(
     )
     (output_dir / "index.html").write_text(html, encoding="utf-8")
 
-    digest = render_digest(island["name"], results, generated_at, event=event_state)
+    digest_state_path = _REPO_ROOT / "data" / "state" / "digest.json"
+    digest = render_digest(
+        island["name"],
+        results,
+        generated_at,
+        event=event_state,
+        previous=_load_digest_state(digest_state_path),
+    )
     (output_dir / "digest.txt").write_text(digest, encoding="utf-8")
 
     save_state(state_path, event_state)
@@ -116,6 +132,7 @@ def generate_island(
             send_digest(digest, winlink_to, subject=subject)
             event_state["last_sent_at"] = now_hst.isoformat()
             save_state(state_path, event_state)
+            save_state(digest_state_path, digest_state(results, now_hst.isoformat()))
         except Exception as exc:  # noqa: BLE001
             print(f"Winlink digest send failed: {exc}")
     elif send_digest_now and not winlink_to:
@@ -152,7 +169,7 @@ def main() -> None:
         html = render_html(args.scraper.upper(), [result], generated_at)
         output_dir.mkdir(parents=True, exist_ok=True)
         (output_dir / f"{args.scraper}.html").write_text(html, encoding="utf-8")
-        digest = render_digest(args.scraper.upper(), [result], generated_at)
+        digest = render_digest(args.scraper.upper(), [result], generated_at, full=True)
         (output_dir / f"{args.scraper}.digest.txt").write_text(digest, encoding="utf-8")
     else:
         generate_island(

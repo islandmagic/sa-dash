@@ -4,7 +4,8 @@ import unicodedata
 
 from bs4 import BeautifulSoup
 
-from src.scrape.base import clean_text, fetch_html, now_iso
+from src.scrape.base import clean_text, fetch_html, first_sentence, now_iso
+from src.scrape.status import waste_status
 
 
 STATUS_URL = (
@@ -142,6 +143,16 @@ def _extract_hours(transfer_html: str, green_waste_html: str) -> dict[str, str]:
     }
 
 
+def _digest_text(rows: list[dict], display_location) -> str:
+    """Only the sites not offering all services."""
+    lines = [
+        f"- {display_location(r['location'])}: {first_sentence(r['status'], limit=160)}"
+        for r in rows
+        if not (r.get("status") or "").lower().startswith("all services")
+    ]
+    return "\n".join(lines) or "All transfer stations: all services"
+
+
 def scrape() -> dict:
     try:
         status_html = fetch_html(STATUS_URL)
@@ -187,8 +198,10 @@ def scrape() -> dict:
         "retrieved_at": now_iso(),
         "source_urls": [STATUS_URL, TRANSFER_STATIONS_URL, GREEN_WASTE_URL],
         "html": body,
+        "text": _digest_text(rows, display_location),
         "error": None,
         "stale": False,
+        "status": waste_status(rows),
         "layout": "full",
     }
 

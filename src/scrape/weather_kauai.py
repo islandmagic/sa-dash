@@ -1,7 +1,7 @@
 import html
 from datetime import datetime, timedelta, timezone
 
-from src.scrape.base import clean_text, fetch_json, now_iso
+from src.scrape.base import clean_text, fetch_json, now_iso, short_hst
 from src.hcdp.client import HCDP_BASE_URL, MesonetClient
 from src.hcdp.parse import pivot_latest_measurements
 from src.scrape.precipitation import build_rainfall_details
@@ -267,11 +267,48 @@ def _extract_hazards_from_api(payload: dict) -> list[dict]:
             {
                 "headline": headline,
                 "event": props.get("event") or "",
+                "ends": props.get("ends") or props.get("expires") or "",
                 "description": description,
                 "instruction": instruction,
             }
         )
     return hazards
+
+
+def _digest_day(name: str) -> str:
+    return name[:3] if name.endswith("day") and " " not in name and name != "Today" else name
+
+
+def _digest_lines(location_name: str, hazards: list[dict], alerts_ok: bool, rows: list) -> list[str]:
+    """Radio digest: hazards with end times, then two days of forecast."""
+    lines = [f"NWS ({location_name}):"]
+    if hazards:
+        seen = set()
+        for hazard in hazards:
+            name = hazard.get("event") or hazard.get("headline")
+            if name in seen:
+                continue
+            seen.add(name)
+            until = short_hst(hazard.get("ends"))
+            lines.append(f"- {name}" + (f" until {until}" if until else ""))
+            if len(seen) >= 4:
+                break
+    elif alerts_ok:
+        lines.append("- No hazards")
+    else:
+        lines.append("- Hazard alerts unavailable")
+    for day_name, day_period, night_period in rows[:2]:
+        day_short = clean_text(day_period.get("shortForecast", "")) or "N/A"
+        line = f"{_digest_day(day_name)}: {day_short}"
+        if hazards:
+            wind = clean_text(f"{day_period.get('windSpeed', '')} {day_period.get('windDirection', '')}")
+            pop = (day_period.get("probabilityOfPrecipitation") or {}).get("value")
+            extra = [f"wind {wind}" if wind else "", f"rain {pop}%" if pop is not None else ""]
+            line += "".join(f", {e}" for e in extra if e)
+        if night_period:
+            line += f" / night: {clean_text(night_period.get('shortForecast', '')) or 'N/A'}"
+        lines.append(line)
+    return lines
 
 
 def _format_precip(value) -> str:
@@ -407,22 +444,7 @@ def scrape() -> dict:
         if event_name and event_name not in alert_events:
             alert_events.append(event_name)
 
-    text_lines = [f"Weather ({location_name}):"]
-    if hazards:
-        text_lines.append("Hazards:")
-        for hazard in hazards[:5]:
-            text_lines.append(f"- {hazard.get('headline')}")
-    elif alerts_ok:
-        text_lines.append("- No active hazards.")
-    else:
-        text_lines.append("- Hazard alerts unavailable, check weather.gov/hfo")
-    text_lines.append("Forecast:")
-    for day_name, day_period, night_period in rows:
-        day_short = clean_text(day_period.get("shortForecast", "")) or "N/A"
-        night_short = (
-            clean_text(night_period.get("shortForecast", "")) if night_period else "N/A"
-        )
-        text_lines.append(f"- {day_name}: {day_short} / night: {night_short}")
+    text_lines = _digest_lines(location_name, hazards, alerts_ok, rows)
 
     return {
         "id": "weather_kauai",

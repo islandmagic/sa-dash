@@ -23,11 +23,11 @@ from src.mail.parse import (
     merge_status_board,
     parse_message,
     render_status_board_html,
-    render_status_board_text,
     sender_allowed,
 )
-from src.scrape.base import now_iso, render_feed_item
+from src.scrape.base import now_iso, render_feed_item, short_hst
 from src.scrape.cache import load_cache, save_cache
+from src.scrape.status import active_board, county_status
 from src.scrape.kauai_county_press import LISTING_URL, fetch_listing, fetch_release_body
 
 DEFAULT_SENDERS = (
@@ -243,26 +243,44 @@ def _render_entries(entries: list[dict]) -> str:
     return "".join(blocks) if blocks else "<p>No recent county news.</p>"
 
 
-def _digest_text(board: dict, entries: list[dict], notes: list[dict]) -> str:
-    lines: list[str] = []
-    board_txt = render_status_board_text(board)
-    if board_txt:
-        lines += [board_txt, ""]
+EMERGENCY_WORDS = re.compile(
+    r"clos|shelter|boil|outage|warning|watch|debris|curfew|evacuat|restor|distribution|"
+    r"water|power|road|emergency|flood|storm|hurricane|delay|landfill|transfer station|reopen",
+    re.I,
+)
+DIGEST_NEWS = 5
+POWER_FACTS = {"power_restored_pct", "customers_out", "transmission_lines"}
 
+
+def _board_lines(board: dict) -> list[str]:
+    """Active county facts with their values, e.g. the closed roads by name."""
+    lines = []
+    for key, entry in sorted(active_board(board).items()):
+        if key in POWER_FACTS:
+            continue  # shown in the power section
+        when = short_hst(entry.get("at"))[:5]
+        stamp = f" ({when})" if when else ""
+        value = entry.get("value")
+        if isinstance(value, list):
+            lines.append(f"- {entry.get('label') or key}{stamp}:")
+            lines += [f"  {v}" for v in value]
+        else:
+            lines.append(f"- {entry.get('label') or key}{stamp}")
+    return lines
+
+
+def _digest_text(board: dict, entries: list[dict], notes: list[dict]) -> str:
+    lines = _board_lines(board)
     glance = next(
         (e["glance"] for e in entries if e["source"] == "GD-PIO" and e["glance"]), None
     )
     if glance:
-        lines += ["At a glance:", *(f"- {g}" for g in glance), ""]
-
-    lines.append("Recent county news:")
-    for entry in entries:
-        lines.append(f"- {_when(entry)} [{_badge(entry)}] {entry['title']}")
-    if not entries:
-        lines.append("- none")
+        lines += [f"- {g}" for g in glance]
+    news = [e for e in entries if EMERGENCY_WORDS.search(e["title"])][:DIGEST_NEWS]
+    lines += [f"- {_when(e)} {e['title']}" for e in news]
     if notes:
-        lines += ["", "Community notes:", *(f"- {n.get('subject')}" for n in notes[:5])]
-    return "\n".join(lines)
+        lines += [f"- Note: {n.get('subject')}" for n in notes[:2]]
+    return "\n".join(lines) or "No active county notices"
 
 
 def _read_mailbox() -> tuple[list[dict], list[dict]]:
@@ -340,6 +358,8 @@ def scrape() -> dict:
         "source_urls": [LISTING_URL],
         "html": render_status_board_html(board) + _render_entries(entries) + notes_html,
         "text": _digest_text(board, entries, notes),
+        "status": county_status(board, has_data=bool(entries or board)),
+        "news": [{"when": _when(e), "badge": _badge(e), "title": e["title"]} for e in entries],
         "error": " ".join(problems) or None,
         "stale": not (mail_ok or web_ok),
         "layout": "full",

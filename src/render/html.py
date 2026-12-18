@@ -5,6 +5,8 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
+from src.scrape.status import display_status
+
 HST = dt.timezone(dt.timedelta(hours=-10))
 
 
@@ -94,20 +96,8 @@ def _short_time(ts: str | None, generated_at: str | None) -> str:
     return f"{match.group(1)} {match.group(2)}"
 
 
-def _module_status(provider: dict) -> tuple[str, str]:
-    """(level, summary) to display. Old or missing data never counts as ok."""
-    status = provider.get("status") or {}
-    level = status.get("level") or "unknown"
-    summary = str(status.get("summary") or "No data")
-    if provider.get("stale"):
-        summary = f"{summary} (stale)" if status else "No data"
-        if level not in {"warn", "alert"}:
-            level = "unknown"
-    return level, summary
-
-
 def _render_tile(provider: dict) -> str:
-    level, summary = _module_status(provider)
+    level, summary = display_status(provider)
     title, _ = _split_label(_provider_label(provider))
     anchor = html_module.escape(str(provider.get("id") or ""))
     return (
@@ -133,7 +123,7 @@ def _render_module(provider: dict, generated_at: str, collapsed: bool) -> str:
         classes.append("module--stale")
     if provider.get("layout") == "full" or provider.get("full_width") or collapsed:
         classes.append("module--full")
-    level, summary = _module_status(provider)
+    level, summary = display_status(provider)
     if level in {"warn", "alert"}:
         classes.append(f"lv-{level}")
 

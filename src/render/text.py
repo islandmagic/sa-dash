@@ -8,21 +8,32 @@ import unicodedata
 
 from bs4 import BeautifulSoup
 
-DIGEST_SECTION_IDS = (
-    "breaking_news",
-    "kauai_recovers",
-    "weather_kauai",
-    "tropical_outlook",
-    "kiuc",
-    "kauai_water",
-    "hidot_status",
-    "kauai_solid_waste",
-    "county_alerts",
-    "verizon_mobile",
-    "att_mobile",
-)
+from src.scrape.base import short_hst
+from src.scrape.status import active_board, display_status
 
-SECTION_CHAR_CAP = 2000
+# (provider id, name in the status block, detail section). Order sets the
+# order within the status block's level groups and within each section.
+DIGEST_MODULES = (
+    ("weather_kauai", "Weather", "THREATS"),
+    ("tropical_outlook", "Tropical", "THREATS"),
+    ("kiuc", "Power", "POWER"),
+    ("hidot_status", "Roads", "ROADS"),
+    ("kauai_water", "Water", "WATER"),
+    ("county_alerts", "County", "COUNTY"),
+    ("verizon_mobile", "Verizon", "MOBILE"),
+    ("att_mobile", "AT&T", "MOBILE"),
+    ("kauai_solid_waste", "Waste", "WASTE/DEBRIS"),
+    ("kauai_recovers", "Debris", "WASTE/DEBRIS"),
+)
+# Detail sections, most important first. Over budget, the last ones go first.
+SECTION_ORDER = ("THREATS", "POWER", "ROADS", "WATER", "COUNTY", "MOBILE", "WASTE/DEBRIS")
+ALWAYS_SHOWN = {"THREATS"}
+
+LEVEL_MARK = {"alert": "!!", "warn": "! ", "unknown": "? "}
+LEVEL_RANK = {"alert": 0, "warn": 1, "unknown": 2, "info": 3, "ok": 3}
+
+SECTION_CHAR_CAP = 500
+EVENT_TARGET = 3000
 DIGEST_CHAR_CAP = 12_000
 SOURCE_URL = "http://kauai.islandmagic.co/digest.txt"
 
@@ -125,17 +136,20 @@ def html_to_text(fragment: str) -> str:
     return text
 
 
-def _label_plain(label: str) -> str:
-    text = html.unescape(re.sub(r"<[^>]+>", "", label or "")).strip()
-    # Drop trailing "(source)" attribution to save bytes over the air.
-    text = re.sub(r"\s*\([^()]*\)\s*$", "", text).strip()
-    return text or "Section"
-
-
 def _cap(text: str, limit: int) -> str:
+    """Cut at a line boundary when possible, so no line ends mid-word."""
     if len(text) <= limit:
         return text
-    return text[: limit - 3].rstrip() + "..."
+    kept: list[str] = []
+    used = 0
+    for line in text.splitlines():
+        if used + len(line) + 1 > limit - 4:
+            break
+        kept.append(line)
+        used += len(line) + 1
+    if not kept:
+        return text[: limit - 3].rsplit(" ", 1)[0] + "..."
+    return "\n".join(kept) + "\n..."
 
 
 def _provider_text(provider: dict) -> str:
@@ -170,55 +184,162 @@ def _mobile_summary(body: str) -> str:
     return "; ".join(pairs) if pairs else (lines[0] if lines else "")
 
 
+def _status(provider: dict) -> tuple[str, str]:
+    """(level, summary) for the digest; stale data says how old it is."""
+    level, summary = display_status(provider)
+    if provider.get("stale"):
+        summary = summary.removesuffix(" (stale)")
+        when = short_hst(provider.get("retrieved_at"))
+        summary += f", as of {when}" if when else ", age unknown"
+    return level, summary
+
+
+def digest_state(providers: list[dict], sent_at: str) -> dict:
+    """What a sent digest said, so the next one can mark changes."""
+    by_id = {p.get("id"): p for p in providers if p.get("id")}
+    statuses = {
+        pid: list(display_status(by_id[pid]))
+        for pid, _, _ in DIGEST_MODULES
+        if pid in by_id and not by_id[pid].get("skip")
+    }
+    weather = by_id.get("weather_kauai") or {}
+    return {
+        "sent_at": sent_at,
+        "statuses": statuses,
+        "alert_events": list((weather.get("signals") or {}).get("alert_events") or []),
+    }
+
+
+def _power_extras(by_id: dict) -> list[str]:
+    """County alert facts about power: % restored, customers out, lines up."""
+    board = (by_id.get("county_alerts") or {}).get("status_board") or {}
+    facts = active_board(board)
+    lines = []
+    for key in ("power_restored_pct", "customers_out", "transmission_lines"):
+        entry = facts.get(key)
+        if entry:
+            when = short_hst(entry.get("at"))
+            lines.append(f"County: {entry.get('label')}" + (f" ({when})" if when else ""))
+    return lines
+
+
+def _module_body(pid: str, provider: dict) -> str:
+    body = _provider_text(provider)
+    if pid in {"verizon_mobile", "att_mobile"}:
+        body = _mobile_summary(body)
+    return _cap(body, SECTION_CHAR_CAP) if body else ""
+
+
+def _status_block(
+    modules: list[tuple[str, str, dict]],
+    previous: dict | None,
+    alert_events: list[str],
+) -> list[str]:
+    prev = (previous or {}).get("statuses") or {}
+    lines: list[str] = []
+    if previous and previous.get("sent_at"):
+        lines.append(f"STATUS (* = changed since {short_hst(previous['sent_at'])})")
+    else:
+        lines.append("STATUS")
+    ok: list[str] = []
+    ranked = sorted(
+        enumerate(modules), key=lambda im: (LEVEL_RANK.get(_status(im[1][2])[0], 2), im[0])
+    )
+    for _, (pid, name, provider) in ranked:
+        level, summary = _status(provider)
+        changed = bool(previous) and prev.get(pid) != list(display_status(provider))
+        star = " *" if changed else ""
+        if level in LEVEL_MARK:
+            lines.append(f"{LEVEL_MARK[level]} {name}: {summary}{star}")
+        else:
+            ok.append(f"{name}{star}")
+    if ok:
+        lines.append("ok " + ", ".join(ok))
+
+    cleared: list[str] = []
+    if previous:
+        now_levels = {pid: display_status(p)[0] for pid, _, p in modules}
+        names = {pid: name for pid, name, _ in DIGEST_MODULES}
+        for pid, (level, _summary) in prev.items():
+            if level in {"warn", "alert"} and now_levels.get(pid) in {"ok", "info"}:
+                cleared.append(names.get(pid, pid))
+        cleared += [e for e in previous.get("alert_events") or [] if e not in alert_events]
+    if cleared:
+        lines.append("CLEARED: " + ", ".join(cleared))
+    return lines
+
+
 def render_digest(
     island_name: str,
     providers: list[dict],
     generated_at: str,
     event: dict | None = None,
+    previous: dict | None = None,
+    full: bool = False,
 ) -> str:
-    """Build a plain-text situational digest for low-bandwidth delivery."""
+    """Plain-text situational digest for radio email: status first, then only what is wrong.
+
+    `previous` is `digest_state` from the last digest sent, for change marks.
+    `full` prints every module's details, for single-module previews.
+    """
     by_id = {p.get("id"): p for p in providers if p.get("id")}
     event = event or {}
 
-    stale = [
-        p.get("id")
-        for p in providers
-        if p.get("stale") and not p.get("skip") and p.get("id")
-    ]
-    header_bits = [
-        f"{island_name} DIGEST",
-        generated_at or "unknown",
-    ]
+    stamp = short_hst(generated_at) or "time unknown"
+    header = f"{island_name.upper()} {stamp} HST"
     if event.get("active"):
-        reasons = ", ".join(event.get("reasons") or []) or "active"
-        header_bits.append(f"EVENT: {reasons}")
-    else:
-        header_bits.append("status: normal")
-    if stale:
-        header_bits.append(f"stale: {', '.join(stale)}")
+        header += " | EVENT: " + ("; ".join(event.get("reasons") or []) or "active")
+    parts: list[str] = [header]
 
-    parts = [" | ".join(header_bits), ""]
+    breaking = by_id.get("breaking_news") or {}
+    if not breaking.get("skip") and (breaking.get("html") or "").strip():
+        parts += ["", "== BREAKING ==", _cap(html_to_text(breaking["html"]), SECTION_CHAR_CAP)]
 
-    for section_id in DIGEST_SECTION_IDS:
-        provider = by_id.get(section_id)
-        if not provider or provider.get("skip"):
-            continue
-        body = _provider_text(provider)
-        if not body:
-            continue
-        # Mobile carriers: compact one-line summary (skip table header-only noise)
-        if section_id in {"verizon_mobile", "att_mobile"}:
-            body = _mobile_summary(body)
-            if not body:
+    modules = [
+        (pid, name, by_id[pid])
+        for pid, name, _ in DIGEST_MODULES
+        if pid in by_id and not by_id[pid].get("skip")
+    ]
+    alert_events = list(
+        ((by_id.get("weather_kauai") or {}).get("signals") or {}).get("alert_events") or []
+    )
+    if modules:
+        parts += [""] + _status_block(modules, previous, alert_events)
+
+    sections: list[tuple[str, list[str]]] = []
+    section_of = {pid: section for pid, _, section in DIGEST_MODULES}
+    for section in SECTION_ORDER:
+        bodies: list[str] = []
+        for pid, _name, provider in modules:
+            if section_of[pid] != section:
                 continue
-        body = _cap(body, SECTION_CHAR_CAP)
-        label = _label_plain(str(provider.get("label", section_id)))
-        parts.append(f"== {label} ==")
-        parts.append(body)
-        parts.append("")
+            level = display_status(provider)[0]
+            if full or section in ALWAYS_SHOWN or level not in {"ok", "info"}:
+                body = _module_body(pid, provider)
+                if body:
+                    bodies.append(body)
+        if section == "POWER" and (bodies or full):
+            bodies += _power_extras(by_id)
+        if bodies:
+            sections.append((section, bodies))
 
-    parts.append(f"-- {SOURCE_URL}")
-    digest = "\n".join(parts).strip() + "\n"
+    footer = f"-- {SOURCE_URL}"
+
+    def assemble(kept: list[tuple[str, list[str]]], dropped: list[str]) -> str:
+        out = list(parts)
+        for section, bodies in kept:
+            out += ["", f"== {section} =="] + bodies
+        if dropped:
+            out += ["", "(trimmed for size: " + ", ".join(s.lower() for s in dropped) + ")"]
+        out += ["", footer]
+        return "\n".join(out).strip() + "\n"
+
+    dropped: list[str] = []
+    digest = assemble(sections, dropped)
+    while len(digest) > EVENT_TARGET and len(sections) > 1 and sections[-1][0] not in ALWAYS_SHOWN:
+        dropped.insert(0, sections.pop()[0])
+        digest = assemble(sections, dropped)
+
     digest = ascii_fold(digest)
     if len(digest) > DIGEST_CHAR_CAP:
         digest = digest[: DIGEST_CHAR_CAP - 20].rstrip() + "\n...(truncated)\n"

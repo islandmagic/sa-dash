@@ -591,13 +591,3 @@ def render_status_board_html(board: dict[str, dict[str, Any]]) -> str:
         "<table><thead><tr><th>Fact</th><th>As of</th></tr></thead>"
         f"<tbody>{''.join(rows)}</tbody></table>"
     )
-
-
-def render_status_board_text(board: dict[str, dict[str, Any]]) -> str:
-    if not board:
-        return ""
-    lines = ["Current status:"]
-    for key in sorted(board):
-        entry = board[key]
-        lines.append(f"- {entry.get('label') or key}")
-    return "\n".join(lines)

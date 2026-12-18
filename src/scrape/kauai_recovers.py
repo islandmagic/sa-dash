@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import html as html_module
 import re
 
 from bs4 import BeautifulSoup
 
 from src.scrape.base import clean_text, fetch_html, now_iso
+from src.scrape.status import HST, recovery_status
 
 BASE_URL = "https://www.kauairecovers.org"
 DEBRIS_URL = f"{BASE_URL}/debris"
@@ -222,6 +224,49 @@ def _parse_pharmacies(page_html: str) -> list[dict]:
     return pharmacies[:20]
 
 
+_FOOD_DAY_RE = re.compile(
+    r"^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,\s+([A-Z][a-z]+)\.?\s+(\d{1,2})\b"
+)
+_FOOD_SKIP_RE = re.compile(r"^(please|to respect|turn into|food distribution schedule)", re.I)
+
+
+def upcoming_food(food: str, now: dt.datetime | None = None, limit: int = 4) -> list[str]:
+    """One line per food distribution dated today or later."""
+    now = (now or dt.datetime.now(tz=HST)).astimezone(HST)
+    today = now.date()
+    out: list[str] = []
+    current: dt.date | None = None
+    label = ""
+    parts: list[str] = []
+
+    def flush():
+        if current and current >= today and parts:
+            out.append(f"{label}: " + ", ".join(parts))
+
+    for raw in (food or "").splitlines():
+        line = clean_text(raw)
+        if not line or _FOOD_SKIP_RE.match(line):
+            continue
+        m = _FOOD_DAY_RE.match(line)
+        if m:
+            flush()
+            parts, current = [], None
+            try:
+                month = dt.datetime.strptime(m[1][:3], "%b").month
+                current = dt.date(today.year, month, int(m[2]))
+            except ValueError:
+                continue
+            if (current - today).days > 180:
+                current = current.replace(year=today.year - 1)
+            elif (today - current).days > 180:
+                current = current.replace(year=today.year + 1)
+            label = current.strftime("%a %m-%d")
+        elif current:
+            parts.append(line)
+    flush()
+    return out[:limit]
+
+
 def scrape() -> dict:
     home = _safe_fetch(BASE_URL)
     if home is None:
@@ -307,7 +352,11 @@ def scrape() -> dict:
         return ", ".join(short)
 
     trs = []
-    text_lines = ["Debris / green waste sites:"]
+    text_lines = [
+        f"- {s['name']}: closed" + (f" ({s['hours']})" if s.get("hours") else "")
+        for s in sites
+        if s["status"] == "closed"
+    ]
     for s in sites:
         accepts = _short_accepts(s["accepts"])
         trs.append(
@@ -318,9 +367,6 @@ def scrape() -> dict:
             f'<td class="recovery-hours">{html_module.escape(s["hours"])}</td>'
             f'<td class="recovery-accepts">{html_module.escape(accepts)}</td>'
             "</tr>"
-        )
-        text_lines.append(
-            f"- {s['name']}: {s['status']} | {s['hours']} | {accepts}"
         )
 
     meta = f'<p class="meta">Updated: {html_module.escape(updated)}</p>' if updated else ""
@@ -334,9 +380,10 @@ def scrape() -> dict:
             f"<details><summary>Food distribution{lu}</summary>"
             f"<div>{food_esc}</div></details>"
         )
-        text_lines.append("")
-        text_lines.append("Food distribution:")
-        text_lines.append(food[:800])
+        upcoming = upcoming_food(food)
+        if upcoming:
+            text_lines.append("Food:")
+            text_lines += [f"- {line}" for line in upcoming]
 
     dept_block = ""
     if depts:
@@ -388,8 +435,9 @@ def scrape() -> dict:
         "retrieved_at": now_iso(),
         "source_urls": [BASE_URL, DEBRIS_URL, HELP_URL, INFO_URL, HEALTH_URL],
         "html": body,
-        "text": "\n".join(text_lines),
+        "text": "\n".join(text_lines) or "All debris sites open",
         "error": None,
         "stale": False,
+        "status": recovery_status(sites),
         "layout": "full",
     }
