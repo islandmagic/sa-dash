@@ -1,9 +1,9 @@
 {
-  "sent_at": "2026-12-18T18:31:26-10:00",
+  "sent_at": "2026-12-19T06:31:15-10:00",
   "statuses": {
     "weather_kauai": [
-      "warn",
-      "High Surf Advisory"
+      "ok",
+      "80\u00b0F, no hazards"
     ],
     "tropical_outlook": [
       "ok",
@@ -18,8 +18,8 @@
       "1 closure"
     ],
     "kauai_water": [
-      "ok",
-      "No active notices"
+      "warn",
+      "1 recent notice"
     ],
     "county_alerts": [
       "ok",
@@ -42,7 +42,5 @@
       "Sites open"
     ]
   },
-  "alert_events": [
-    "High Surf Advisory"
-  ]
+  "alert_events": []
 }
