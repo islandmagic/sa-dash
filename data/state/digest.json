@@ -1,0 +1,48 @@
+{
+  "sent_at": "2026-12-18T18:31:26-10:00",
+  "statuses": {
+    "weather_kauai": [
+      "warn",
+      "High Surf Advisory"
+    ],
+    "tropical_outlook": [
+      "ok",
+      "None active"
+    ],
+    "kiuc": [
+      "ok",
+      "14 out"
+    ],
+    "hidot_status": [
+      "alert",
+      "1 closure"
+    ],
+    "kauai_water": [
+      "ok",
+      "No active notices"
+    ],
+    "county_alerts": [
+      "ok",
+      "No active notices"
+    ],
+    "verizon_mobile": [
+      "warn",
+      "4 degraded"
+    ],
+    "att_mobile": [
+      "alert",
+      "1 outage"
+    ],
+    "kauai_solid_waste": [
+      "unknown",
+      "2 sites unreadable"
+    ],
+    "kauai_recovers": [
+      "ok",
+      "Sites open"
+    ]
+  },
+  "alert_events": [
+    "High Surf Advisory"
+  ]
+}
